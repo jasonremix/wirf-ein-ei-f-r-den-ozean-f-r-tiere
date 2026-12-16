@@ -364,6 +364,7 @@ services.TextService = {
 	end,
 }
 services.Debris = { AddItem = noop }
+services.TextChatService = { OnIncomingMessage = nil :: any }
 services.SocialService = {
 	PromptGameInvite = noop,
 	CanSendGameInviteAsync = function()

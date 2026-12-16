@@ -726,6 +726,23 @@ describe("Controller", function()
 		expectNoErrors()
 	end)
 
+	it("VIP-Spieler bekommen im Chat einen goldenen Tag", function()
+		local Chat = require(Client.Controllers.Chat)
+		Chat.init()
+		expect(game:GetService("TextChatService").OnIncomingMessage).toBe(Chat.onIncomingMessage)
+		local msg = { TextSource = { UserId = H.player.UserId }, PrefixText = "Spieler:" } :: any
+		H.player:SetAttribute("VIP", nil)
+		expect(Chat.onIncomingMessage(msg)).toBe(nil)
+		H.player:SetAttribute("VIP", true)
+		local props = Chat.onIncomingMessage(msg) :: any
+		expect(props ~= nil).toBeTruthy()
+		expect(props.PrefixText).toBe(Chat.VipTag .. "Spieler:")
+		-- Systemnachrichten und unbekannte Absender bleiben unverändert
+		expect(Chat.onIncomingMessage({ TextSource = nil, PrefixText = "System" } :: any)).toBe(nil)
+		expect(Chat.onIncomingMessage({ TextSource = { UserId = 999 }, PrefixText = "X:" } :: any)).toBe(nil)
+		H.player:SetAttribute("VIP", nil)
+	end)
+
 	it("Animationsplaner räumt fertige Abläufe ab", function()
 		step(6)
 		expect(Anim.count()).toBe(0)
