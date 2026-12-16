@@ -16,12 +16,11 @@ WIRF EIN EI ÜBER DEN OZEAN FÜR TIERE!
 
 ## Beschreibung
 
-🥚 Wirf Eier mit deinem Katapult so weit du kannst über den Ozean! Wo sie landen, schlüpfen Tiere: 78 Tiere in 9 Seltenheiten, von Gewöhnlich bis Geheim.
+Wirf Eier mit deinem Katapult so weit du kannst über den Ozean! Wo sie landen, schlüpfen Tiere.
 
-🏝️ Baue deine eigene Insel aus: Stationen, Gebäude, Deko und Erweiterungen. Deine Tiere verdienen Münzen für dich, sogar wenn du offline bist!
+Baue deine eigene Insel aus und sammle Münzen. Reise durch sechs Welten: Tropen, Eis, Dschungel, Vulkan, Himmel und Galaxie.
 
-🌍 Reise durch 6 Welten: Tropisches Paradies, Eiskönigreich, Wilder Dschungel, Vulkaninsel, Himmelskönigreich und Galaxie-Ozean.
+Verbessere dein Katapult, entwickle deine Tiere und tausche mit Freunden!
 
-⭐ 12 Katapulte mit Upgrades · Tiere entwickeln · Rebirth · Handel mit Freunden · Bestenlisten · tägliche Belohnungen · wöchentliche Events
-
-Besuche die Inseln deiner Freunde und zeig allen, wer am weitesten wirft!
+Hinweis: Eine längere Fassung mit Emojis und Zahlen hat der Roblox-Textfilter komplett durch
+„#“ ersetzt. Diese schlichte Fassung kommt unverändert durch.
