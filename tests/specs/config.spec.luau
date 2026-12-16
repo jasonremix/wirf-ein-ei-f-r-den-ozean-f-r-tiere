@@ -115,4 +115,15 @@ describe("Konfiguration", function()
 		expect(#Monetization.Gamepasses >= 5).toBeTruthy()
 		expect(Monetization.PassByKey.vip ~= nil).toBeTruthy()
 	end)
+	it("alle Gamepässe und Produkte haben eingetragene, eindeutige IDs", function()
+		local seen = {}
+		for _, list in ipairs({ Monetization.Gamepasses, Monetization.Products }) do
+			for _, item in ipairs(list) do
+				expect(item.id > 0).toBeTruthy()
+				expect(seen[item.id] == nil).toBeTruthy()
+				seen[item.id] = true
+			end
+		end
+		expect(Monetization.StudioGrantAllPasses).toBe(false)
+	end)
 end)

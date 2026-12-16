@@ -8,9 +8,9 @@ ist, was nur im echten Roblox geprüft werden kann und welche Grenzen bewusst ge
 
 | # | Aufgabe | Wo | Folge, solange offen |
 |---|---|---|---|
-| 1 | 9 Gamepässe und 6 Entwicklerprodukte im Creator Dashboard anlegen und die IDs eintragen | `src/shared/Config/Monetization.luau` (alle 15 IDs stehen auf `0`), Liste und Preisvorschläge in SETUP.md §4 | Der Shop zeigt für diese Artikel „noch nicht eingerichtet“. Sonst funktioniert alles, auch ohne Käufe. |
-| 2 | Studio-Zugriff auf API-Dienste aktivieren (Game Settings → Security) | Roblox Studio | Ohne Zugriff speichert das Spiel nur temporär und zeigt den Hinweis „Testmodus: Spielstände werden nicht gespeichert“. |
-| 3 | Max Players auf **8** setzen (= Anzahl der Inseln, `GameConfig.MaxPlots`) | Game Settings → Places | Bei mehr Plätzen wird der 9. Spieler mit einer Meldung abgewiesen. Das ist sicher, aber unschön. |
+| 1 | ~~Gamepässe und Entwicklerprodukte anlegen~~ **erledigt 16.12.2026**: 9 Gamepässe und 6 Produkte per Open Cloud angelegt, IDs eingetragen | `src/shared/Config/Monetization.luau`, Preise in SETUP.md §4 | – |
+| 2 | Für Tests **in Studio**: Studio-Zugriff auf API-Dienste aktivieren (Game Settings → Security). Auf den Live-Servern ist der DataStore immer verfügbar | Roblox Studio | Nur in Studio: Ohne Zugriff speichert das Spiel temporär und zeigt „Testmodus: Spielstände werden nicht gespeichert“. |
+| 3 | ~~Max Players auf 8 setzen~~ **erledigt 16.12.2026** (Serverröße 8 = `GameConfig.MaxPlots`) | – | – |
 | 4 | Spieltest in Studio und auf echten Geräten (siehe §2) | Studio, Handy, Tablet, Konsole | Die Tests laufen ohne die Roblox-Engine (siehe TESTPROTOKOLL.md, „Was die Tests nicht abdecken“). |
 
 ## 2. Im echten Roblox prüfen

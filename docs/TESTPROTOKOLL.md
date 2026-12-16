@@ -1,6 +1,6 @@
 # Testprotokoll
 
-Stand: 16.12.2026. Letzter vollständiger Lauf: **8 Spec-Dateien, 154 bestanden, 0
+Stand: 16.12.2026. Letzter vollständiger Lauf: **8 Spec-Dateien, 156 bestanden, 0
 fehlgeschlagen** (ca. 50 s). selene: 0 Fehler, 0 Warnungen. StyLua: sauber. Rojo-Build:
 erfolgreich.
 
@@ -21,12 +21,12 @@ Der Testläufer endet mit Exit-Code 1, wenn ein Test fehlschlägt.
 | Datei | Tests | Ebene | Inhalt |
 |---|---:|---|---|
 | `logic.spec.luau` | 33 | Einheit | Ballistik, Formeln, Formatierung, Zufall, Raster, Layout, Datenschema und Migration, Wertebereiche |
-| `config.spec.luau` | 13 | Einheit | Konsistenz der Konfiguration: 7+ Seltenheiten, 6 Welten in Reihenfolge, gültige Tiere, jedes Welt-Tier aus einem Ei erhältlich, Ei-Chancen ergeben je 100 %, Event-Verweise, Kosten steigen, 7 Tagesbelohnungen |
+| `config.spec.luau` | 14 | Einheit | Konsistenz der Konfiguration: 7+ Seltenheiten, 6 Welten in Reihenfolge, gültige Tiere, jedes Welt-Tier aus einem Ei erhältlich, Ei-Chancen ergeben je 100 %, Event-Verweise, Kosten steigen, 7 Tagesbelohnungen, alle Gamepass- und Produkt-IDs eingetragen und eindeutig |
 | `domain.spec.luau` | 48 | Domäne | Wurf, Schlüpfen, Tiere, Insel, Wirtschaft und Handel als reine Funktionen auf Profilen |
 | `balance.spec.luau` | 2 | Balancing | Jede Weltschwelle ist mit dem besten Katapult der Vorwelt erreichbar; ein neues Katapult ist nicht übermäßig stärker als das alte mit halben Upgrades |
 | `zz_progression.spec.luau` | 1 | Balancing | Simulierter Spieler über 160 h: Welten in Reihenfolge, Galaxie zwischen 10 h und 60 h |
 | `visual.spec.luau` | 10 | Modelle | Alle Tiere in allen Entwicklungsstufen, Eier mit Skins, Katapulte, Gebäude, Dekorationen, Requisiten und die sechs Welten werden gebaut; Insel synchronisiert Änderungen inkrementell |
-| `client.spec.luau` | 20 | Client | Client-Kern, Oberfläche, alle Menüs und Controller headless; jeder Knopf wird bedient |
+| `client.spec.luau` | 21 | Client | Client-Kern, Oberfläche, alle Menüs und Controller headless; jeder Knopf wird bedient; VIP-Chat-Tag |
 | `integration.spec.luau` | 27 | Integration | Echter Server und echter Client in einer simulierten Roblox-Welt (siehe unten) |
 
 Die Lune-Roblox-Bibliothek prüft dabei Klassen, Eigenschaftsnamen und Enums gegen die echte

@@ -38,7 +38,7 @@ Das Spiel braucht keine hochgeladenen Assets. Vor der Veröffentlichung die Schr
 ## Tests
 
 ```bash
-lune run tests/run.luau   # 154 Tests: Einheit, Domäne, Balancing, Modelle, Client, Integration
+lune run tests/run.luau   # 156 Tests: Einheit, Domäne, Balancing, Modelle, Client, Integration
 selene src
 stylua --check src tests
 ```

@@ -61,6 +61,11 @@ Start aus Code.
 Alle Käufe sind in `src/shared/Config/Monetization.luau` beschrieben. Steht dort `id = 0`,
 zeigt der Shop „noch nicht eingerichtet“ an und verkauft nichts.
 
+**Stand 16.12.2026:** Alle 9 Gamepässe und 6 Produkte sind im Spiel (Universe 5740602968)
+angelegt, mit Symbolen aus `assets/store/shop/`, und ihre IDs sind eingetragen. Ein
+Konfigurationstest prüft, dass keine ID fehlt oder doppelt vorkommt. Die folgenden Schritte
+braucht es nur für ein neues Spiel oder neue Artikel.
+
 1. Im **Creator Dashboard → Erfahrung → Monetarisierung** anlegen:
 
    **Gamepässe**
