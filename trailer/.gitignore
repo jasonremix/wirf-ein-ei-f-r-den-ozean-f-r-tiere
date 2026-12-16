@@ -1,0 +1,7 @@
+node_modules/
+out/
+__pycache__/
+# erzeugt (siehe README): Modell-Export aus dem Spielcode und die synthetisierte Musik
+cinematic/assets/models/
+cinematic/audio/*.wav
+cinematic/audio/stems/
