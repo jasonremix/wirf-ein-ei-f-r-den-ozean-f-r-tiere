@@ -33,6 +33,7 @@ local PetFollow = require(Controllers.Pets)
 local Build = require(Controllers.Build)
 local ChatTags = require(Controllers.Chat)
 local Weather = require(Controllers.Weather)
+local Guide = require(Controllers.Guide)
 
 local C = Theme.Colors
 
@@ -225,6 +226,7 @@ function App.start()
 	Build.init()
 	ChatTags.init()
 	Weather.init()
+	Guide.init()
 	IslandPanel.startBuild = function(kind: string, id: string, itemId: string?)
 		Panels.close()
 		Build.start(kind, id, itemId)

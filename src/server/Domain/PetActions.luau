@@ -23,6 +23,10 @@ function PetActions.give(profile: any, ctx: Actions.Ctx, animalId: string, evo: 
 	local uid = Actions.newPetUid(profile, ctx)
 	profile.pets[uid] = { id = animalId, evo = evo or 0, locked = false, equipped = false, t = ctx.now }
 	ctx.dirty("pets")
+	if not profile.discovered[animalId] then
+		profile.discovered[animalId] = true
+		ctx.dirty("discovered")
+	end
 	ctx.dirty("petCounter")
 	return uid, nil
 end

@@ -12,6 +12,18 @@ local Events = require(Config.Events)
 local Monetization = require(Config.Monetization)
 
 describe("Konfiguration", function()
+	it("Schlüpf-Spannung wächst mit der Seltenheit und ist begrenzt", function()
+		local GameConfig = require(Config.GameConfig)
+		local prev = 0
+		for _, r in ipairs(Rarities.List) do
+			local d = GameConfig.hatchDelay(r.order)
+			expect(d >= prev).toBe(true)
+			expect(d <= GameConfig.Hatch.Settle + GameConfig.Hatch.SuspenseMax).toBe(true)
+			prev = d
+		end
+		expect(GameConfig.hatchDelay(1)).toBeNear(1.15, 1e-9)
+		expect(GameConfig.hatchDelay(8) > GameConfig.hatchDelay(1) + 1).toBe(true)
+	end)
 	it("hat mindestens sieben Seltenheitsstufen", function()
 		expect(#Rarities.List >= 7).toBeTruthy()
 	end)

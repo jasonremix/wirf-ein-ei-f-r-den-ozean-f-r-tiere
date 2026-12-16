@@ -492,7 +492,8 @@ describe("Controller", function()
 					levelUps = 0,
 					record = true,
 					previousBest = 50,
-					hatch = { animal = "trop_phoenix", rarity = "divine", uid = "p77" },
+					hatch = { animal = "trop_phoenix", rarity = "divine", uid = "p77", new = true },
+					luck = 12.5,
 					egg = "egg_kokos",
 					world = "tropical",
 					studs = 380,
@@ -514,6 +515,15 @@ describe("Controller", function()
 		expect(Catapult.state).toBe("charging")
 		expect(H.workspace.ThrowEffects:FindFirstChild("LoadedEgg_42") ~= nil).toBeTruthy()
 		step(0.8)
+		-- Glücks-Multiplikator: Basisglück × Weitenbonus der vorhergesagten Weite
+		local luckLabel = H.playerGui:FindFirstChild("ThrowPanel", true):FindFirstChild("Luck", true)
+		local Formulas = require(Shared.Logic.Formulas)
+		local Stats = require(Shared.Logic.Stats)
+		local Format = require(Shared.Logic.Format)
+		local power = Formulas.meterValue(Catapult.chargeElapsed)
+		local expectLuck = Stats.luck(State.data, State.statsCtx()) * Formulas.distanceLuck(Catapult.predict(power))
+		expect(luckLabel.Text).toBe("🍀 " .. Format.multiplier(expectLuck))
+		expect(expectLuck > 1).toBeTruthy()
 		Catapult.press()
 		local req = lastRequest("ThrowRelease")
 		expect(req.args[1]).toBe(44)
@@ -524,11 +534,54 @@ describe("Controller", function()
 		step(1)
 		expect(H.camera.CameraType).toBe(Enum.CameraType.Scriptable)
 		step(1.2)
-		expect(landed ~= nil).toBeTruthy()
+		-- Gelandet: Das Ei schwimmt auf dem Wasser und brütet (das Tier ist noch nicht da)
 		expect(Catapult.flights).toBe(0)
+		local fxf = H.workspace.ThrowEffects
+		local hatchEgg = fxf:FindFirstChild("HatchEgg", true)
+		expect(hatchEgg ~= nil).toBeTruthy()
+		expect(landed).toBe(nil)
+		expect(fxf:FindFirstChild("HatchAnimal", true)).toBe(nil)
+		-- Göttlich: Lichtsäule und leuchtende Risse
+		expect(fxf:FindFirstChild("Beam", true) ~= nil).toBeTruthy()
+		step(2.4)
+		-- Aufgeplatzt: Tier steht in der Schale, Namensschild mit NEU! und Wurfglück
+		expect(landed ~= nil).toBeTruthy()
+		expect(hatchEgg.Parent).toBe(nil)
+		local animal = fxf:FindFirstChild("HatchAnimal", true)
+		expect(animal ~= nil).toBeTruthy()
+		expect(fxf:FindFirstChild("HatchShell", true) ~= nil).toBeTruthy()
+		local tag = fxf:FindFirstChild("HatchTag", true)
+		expect(tag ~= nil).toBeTruthy()
+		expect(string.find(tag.Rarity.Text, "NEU!", 1, true) ~= nil).toBeTruthy()
+		expect(tag.Luck.Text).toBe("🍀 ×12,5 Glück")
+		-- Neue Art: große Enthüllung mit NEU!, Einkommen und Glück; Tippen überspringt
+		local reveal = H.playerGui:FindFirstChild("WirfEinEi_Popups"):FindFirstChild("Reveal", true)
+		expect(reveal ~= nil).toBeTruthy()
+		expect(reveal:FindFirstChild("New", true) ~= nil).toBeTruthy()
+		expect(reveal:FindFirstChild("Name", true).Text).toBe("Sonnen-Phönix")
+		local statsText = reveal:FindFirstChild("Stats", true).Text
+		expect(string.find(statsText, "/s", 1, true) ~= nil).toBeTruthy()
+		expect(string.find(statsText, "×12,5 Glück", 1, true) ~= nil).toBeTruthy()
+		expect(#reveal:GetChildren() > 20).toBeTruthy() -- Konfetti
+		local card = nil -- neueste Schlüpf-Karte
+		for _, c in ipairs(H.playerGui:FindFirstChild("HatchHolder", true):GetChildren()) do
+			if c.Name == "HatchCard" and (card == nil or c.LayoutOrder > card.LayoutOrder) then
+				card = c
+			end
+		end
+		expect(string.find(card:FindFirstChild("Rarity", true).Text, "NEU!", 1, true) ~= nil).toBeTruthy()
+		expect(card:FindFirstChild("Luck", true).Text).toBe("🍀 ×12,5 Glück")
+		H.click(reveal)
+		expect(reveal.Parent).toBe(nil)
+		expect(Notify.revealOpen()).toBe(false)
+		-- Das Tier steht über dem Wasser
+		step(0.8)
+		expect(animal:GetPivot().Position.Y > 0).toBeTruthy()
 		step(3)
 		expect(Catapult.state).toBe("idle")
 		expect(H.camera.CameraType).toBe(Enum.CameraType.Custom)
+		step(2)
+		expect(fxf:FindFirstChild("Hatch")).toBe(nil)
 		Notify.closeAll()
 		expectNoErrors()
 	end)
@@ -597,6 +650,106 @@ describe("Controller", function()
 		})
 		expect(World.lowGraphics).toBe(true)
 		expect(L.GlobalShadows).toBe(false)
+		expectNoErrors()
+	end)
+
+	it("Schlüpf-Animationen: eigene je Welt, Spannung nach Seltenheit", function()
+		local Hatch = require(Client.Controllers.Hatch)
+		local Eggs = require(Shared.Config.Eggs)
+		local motions, count = {}, 0
+		for _, w in ipairs(Worlds.List) do
+			local style = Hatch.Styles[w.id]
+			expect(style ~= nil).toBeTruthy()
+			if not motions[style.motion] then
+				motions[style.motion] = true
+				count += 1
+			end
+		end
+		expect(Hatch.Styles.event ~= nil).toBeTruthy()
+		expect(count).toBe(#Worlds.List) -- jede Welt schlüpft anders
+		local prev = 0
+		for order = 1, 9 do
+			local suspense = Hatch.timing(order)
+			expect(suspense >= prev).toBeTruthy()
+			prev = suspense
+		end
+		expect((Hatch.timing(8)) > (Hatch.timing(1))).toBeTruthy()
+		-- Jedes Ei aller Welten schlüpft fehlerfrei und räumt danach auf
+		local parent = Instance.new("Folder")
+		parent.Parent = H.workspace
+		local hatched = 0
+		local before = Hatch.active -- z. B. noch schlüpfende Würfe anderer Spieler
+		for i, egg in ipairs(Eggs.List) do
+			Hatch.play({
+				pos = Vector3.new(i * 20, 0.3, 0),
+				eggId = egg.id,
+				animal = "trop_krabbe",
+				rarity = if i % 2 == 0 then "secret" else "common",
+				own = i == 1,
+				luck = 2,
+				isNew = i % 3 == 0,
+				parent = parent,
+				onHatched = function()
+					hatched += 1
+				end,
+			})
+		end
+		expect(Hatch.active - before).toBe(#Eggs.List)
+		step(6)
+		expect(hatched).toBe(#Eggs.List)
+		expect(Hatch.active).toBe(0)
+		expect(#parent:GetChildren()).toBe(0)
+		parent:Destroy()
+		expectNoErrors()
+	end)
+
+	it("Wegweiser-Pfeile führen Einsteiger zum Katapult", function()
+		local Guide = require(Client.Controllers.Guide)
+		local spots = Guide.arrowSpots(Guide.path(0, 4, 0, 60), Guide.Spacing)
+		expect(#spots > 20).toBeTruthy()
+		for _, s in ipairs(spots) do
+			-- Die Pfeile laufen um das Baufeld herum, nicht hindurch
+			expect(math.abs(s.pos.X) > 30 or math.abs(s.pos.Z) > 30).toBeTruthy()
+		end
+		local zone = Guide.zone(0, 4, 0, 60)
+		expect(zone.Z > 30).toBeTruthy() -- auf der Katapult-Plattform
+		local size = island:GetAttribute("Size")
+		local sx, sy, sz = Layout.islandSpawn(1, 1, size)
+		local atCatapult = H.rootPart.CFrame
+		local throws = State.data.stats.throws
+		State.data.stats.throws = 0
+		H.rootPart.CFrame = CFrame.new(sx, sy, sz)
+		Guide.init()
+		step(0.6)
+		expect(Catapult.near).toBe(false)
+		expect(Guide.visible).toBe(true)
+		local guide = H.workspace:FindFirstChild("GuideArrows")
+		expect(guide ~= nil).toBeTruthy()
+		local arrows = 0
+		for _, d in ipairs(guide:GetChildren()) do
+			if d.Name == "Arrow" then
+				arrows += 1
+			end
+		end
+		expect(arrows > 30).toBeTruthy()
+		local hint = H.playerGui:FindFirstChild("GuideHint", true)
+		expect(hint.Visible).toBe(true)
+		expect(hint.Text).toBe(Guide.Hint)
+		-- Am Katapult verschwinden Pfeile und Hinweis
+		H.rootPart.CFrame = atCatapult
+		step(0.6)
+		expect(Catapult.near).toBe(true)
+		expect(Guide.visible).toBe(false)
+		expect(hint.Visible).toBe(false)
+		-- Erfahrene Spieler sehen nur noch die Wurfzone
+		H.rootPart.CFrame = CFrame.new(sx, sy, sz)
+		State.data.stats.throws = Guide.MaxThrows
+		step(0.6)
+		expect(Guide.visible).toBe(false)
+		expect(guide:FindFirstChild("ZoneDash") ~= nil).toBeTruthy()
+		State.data.stats.throws = throws
+		H.rootPart.CFrame = atCatapult
+		step(0.6)
 		expectNoErrors()
 	end)
 

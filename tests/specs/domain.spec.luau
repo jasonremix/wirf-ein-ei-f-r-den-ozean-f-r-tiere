@@ -116,6 +116,41 @@ describe("Wurf", function()
 		expect(r.record).toBe(true)
 		expect(p.gems).toBeAtLeast(25 + Formulas.recordGems(r.distance))
 	end)
+	it("markiert die erste Begegnung mit einer Tierart als neu", function()
+		local p, ctx = DataSchema.default(), makeCtx()
+		local seen = {}
+		local news = 0
+		for _ = 1, 40 do
+			local _, _, r = ThrowActions.perform(p, ctx, throwInput())
+			-- "neu" genau dann, wenn die Art vorher noch nie geschlüpft ist
+			expect(r.hatch.new).toBe(not seen[r.hatch.animal])
+			if r.hatch.new then
+				news += 1
+			end
+			seen[r.hatch.animal] = true
+			expect(p.discovered[r.hatch.animal]).toBe(true)
+		end
+		expect(news).toBeGreaterThan(1)
+		expect(ctx.dirtyKeys.discovered).toBe(true)
+		-- auch automatisch gelöschte Tiere gelten als entdeckt
+		local q = DataSchema.default()
+		for _, rar in ipairs({ "common", "uncommon", "rare" }) do
+			PetActions.setAutoDelete(q, ctx, rar, true)
+		end
+		local _, _, r2 = ThrowActions.perform(q, ctx, throwInput())
+		expect(r2.hatch.new).toBe(true)
+		expect(q.discovered[r2.hatch.animal]).toBe(true)
+		-- alte Spielstände: vorhandene Tiere zählen beim Laden als entdeckt
+		local old = DataSchema.default()
+		old.discovered = nil
+		old.pets.p1 = { id = "trop_phoenix", evo = 0, locked = false, equipped = false, t = 0 }
+		local loaded = DataSchema.prepare(old)
+		expect(loaded.discovered.trop_phoenix).toBe(true)
+		-- Tiere aus Tausch & Co. werden ebenfalls entdeckt
+		local t = DataSchema.default()
+		PetActions.give(t, ctx, "trop_phoenix", 0)
+		expect(t.discovered.trop_phoenix).toBe(true)
+	end)
 	it("Auto-Löschen wandelt Tiere in Münzen um", function()
 		local p, ctx = DataSchema.default(), makeCtx()
 		for _, r in ipairs({ "common", "uncommon", "rare" }) do

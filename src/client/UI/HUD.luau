@@ -343,7 +343,7 @@ HUD.throwRefs = throwRefs
 local function buildThrowPanel(layer: Frame)
 	local panel = Kit.frame(layer, {
 		name = "ThrowPanel",
-		size = UDim2.fromOffset(640, 136),
+		size = UDim2.fromOffset(700, 136),
 		pos = UDim2.new(0.5, 0, 1, -14),
 		anchor = Vector2.new(0.5, 1),
 		color = C.panel,
@@ -353,12 +353,12 @@ local function buildThrowPanel(layer: Frame)
 		strokeThickness = 4,
 	})
 	throwRefs.panel = panel
-	-- obere Zeile: Wind, Ei, Vorhersage
+	-- obere Zeile: Wind, Ei, Vorhersage, Glück
 	local top = Kit.frame(panel, { size = UDim2.new(1, -20, 0, 34), pos = UDim2.fromOffset(10, 8) })
 	Kit.list(top, "x", 8, Enum.HorizontalAlignment.Center)
 	throwRefs.wind = Kit.label(top, "🌬️ 0 m/s", {
 		name = "Wind",
-		size = UDim2.fromOffset(150, 34),
+		size = UDim2.fromOffset(140, 34),
 		textSize = 17,
 		order = 1,
 		bg = C.cardAlt,
@@ -366,7 +366,7 @@ local function buildThrowPanel(layer: Frame)
 	Kit.corner(throwRefs.wind, 10)
 	throwRefs.egg = Kit.button(top, "🥚 Strand-Ei", {
 		name = "Egg",
-		size = UDim2.fromOffset(250, 34),
+		size = UDim2.fromOffset(212, 34),
 		color = C.orange,
 		textSize = 16,
 		order = 2,
@@ -376,12 +376,22 @@ local function buildThrowPanel(layer: Frame)
 	})
 	throwRefs.predict = Kit.label(top, "", {
 		name = "Predict",
-		size = UDim2.fromOffset(170, 34),
+		size = UDim2.fromOffset(160, 34),
 		textSize = 16,
 		order = 3,
 		bg = C.cardAlt,
 	})
 	Kit.corner(throwRefs.predict, 10)
+	-- Glücks-Multiplikator für diesen Wurf (steigt mit der Weite)
+	throwRefs.luck = Kit.label(top, "🍀 ×1", {
+		name = "Luck",
+		size = UDim2.fromOffset(140, 34),
+		textSize = 18,
+		order = 4,
+		bg = C.cardAlt,
+		color = Theme.darken(C.green, 0.35),
+	})
+	Kit.corner(throwRefs.luck, 10)
 
 	-- untere Zeile: Winkel, Kraftmesser, Wurf-Button
 	local row = Kit.frame(panel, { size = UDim2.new(1, -20, 0, 76), pos = UDim2.fromOffset(10, 50) })
@@ -490,7 +500,28 @@ local function buildThrowPanel(layer: Frame)
 			Net.callOnce("Teleport", "catapult")
 		end,
 	})
+	-- Wegweiser-Hinweis für Einsteiger (über dem Knopf "Zum Katapult")
+	throwRefs.guideHint = Kit.label(layer, "", {
+		name = "GuideHint",
+		size = UDim2.fromOffset(700, 30),
+		pos = UDim2.new(0.5, 0, 1, -84),
+		anchor = Vector2.new(0.5, 1),
+		textSize = 22,
+		color = C.white,
+		stroke = true,
+	})
+	throwRefs.guideHint.Visible = false
 	panel.Visible = false
+end
+
+-- Hinweistext der Wegweiser-Pfeile (nil = ausblenden)
+function HUD.setGuideHint(text: string?)
+	local l = throwRefs.guideHint
+	if not l then
+		return
+	end
+	l.Visible = text ~= nil and not throwRefs.panel.Visible
+	l.Text = text or ""
 end
 
 -- API für den Katapult-Controller
@@ -552,6 +583,16 @@ end
 
 function HUD.throw.setPrediction(meters: number?)
 	throwRefs.predict.Text = if meters then "🎯 max. ≈ " .. Format.distance(meters) else ""
+end
+
+-- Glück: grün, ab ×10 gold, ab ×50 pink (z. B. Galaxie-Nacht)
+function HUD.throw.setLuck(luck: number)
+	local l = throwRefs.luck :: TextLabel
+	l.Text = "🍀 " .. Format.multiplier(luck)
+	l.TextColor3 = if luck >= 50
+		then Color3.fromRGB(235, 60, 200)
+		elseif luck >= 10 then Theme.darken(C.coin, 0.3)
+		else Theme.darken(C.green, 0.35)
 end
 
 function HUD.throw.setHint(text: string)

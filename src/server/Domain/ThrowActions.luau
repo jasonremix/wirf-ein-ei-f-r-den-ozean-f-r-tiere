@@ -92,7 +92,12 @@ function ThrowActions.perform(profile: any, ctx: Actions.Ctx, input: Input): (bo
 		autoDeleted = false,
 		full = false,
 		refund = 0,
+		new = not profile.discovered[animalId], -- erste Begegnung mit dieser Art
 	}
+	if hatch.new then
+		profile.discovered[animalId] = true
+		ctx.dirty("discovered")
+	end
 	if profile.autoDelete[animal.rarity] then
 		hatch.autoDeleted = true
 		hatch.refund = math.floor(animal.income * 20)

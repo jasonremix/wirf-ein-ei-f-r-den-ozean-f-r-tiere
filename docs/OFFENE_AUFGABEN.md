@@ -20,6 +20,11 @@ müssen einmal von Hand geprüft werden:
 
 * **Darstellung und Bewegung:** Wurfanimation, Kamerafahrt, Landung im Wasser, Tieranimationen,
   Partikel und Beleuchtung je Welt.
+* **Schlüpfen und Wegweiser:** Brut-Animation jeder Welt einmal ansehen: Risse auf der Schale,
+  Eisblock, Portalring, Lichtsäule ab Legendär. Dann prüfen, ob das Tier gut sichtbar in der
+  Schale steht und das Namensschild lesbar ist. Auf dem Handy die große Enthüllung antippen
+  (überspringen). Die Pfeile auf der eigenen Insel ablaufen; sie sollten um Gebäude herum zum
+  Katapult führen. Die Laternen und Pflanzen am Inselrand dürfen nicht im Weg stehen.
 * **Steuerung:** Touch (Wurf-Knopf, Kraftmesser, Überlappung mit dem Joystick), Gamepad
   (Auswahl in Menüs, R1/L1 für den Winkel, A/B beim Bauen), ProximityPrompts auf allen Geräten.
 * **Oberfläche:** Skalierung auf kleinen Handys (Safe Area, Notch) und auf dem Fernseher

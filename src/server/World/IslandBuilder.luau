@@ -23,6 +23,7 @@ local AnimalModels = require(Shared.Visual.AnimalModels)
 local CatapultModels = require(Shared.Visual.CatapultModels)
 local BuildingModels = require(Shared.Visual.BuildingModels)
 local DecorationModels = require(Shared.Visual.DecorationModels)
+local Props = require(Shared.Visual.Props)
 
 local IslandBuilder = {}
 
@@ -329,7 +330,7 @@ function IslandBuilder.build(plot: number, worldIndex: number, profile: any, pla
 	Util.part(base, {
 		name = "Deck",
 		size = Vector3.new(Layout.DeckSize, 1.2, Layout.DeckSize),
-		cf = CFrame.new(cx, cy - 0.6, deckZ),
+		cf = CFrame.new(cx, cy - 0.55, deckZ), -- knapp über dem Gras (kein Flimmern)
 		color = deckColor,
 		material = Enum.Material.WoodPlanks,
 		collide = true,
@@ -395,6 +396,57 @@ function IslandBuilder.build(plot: number, worldIndex: number, profile: any, pla
 	setLine(sGui, 1, "🏝️ Insel von " .. player.DisplayName, Color3.fromRGB(255, 255, 255))
 	setLine(sGui, 2, "")
 	setLine(sGui, 3, "")
+
+	-- Gischt um den Strand, Laternen am Steg und Landschaft am linken Inselrand
+	-- (rechts und vorne verlaufen die Wegweiser-Pfeile zum Katapult)
+	Util.part(base, {
+		name = "Foam",
+		size = Vector3.new(total + 18, 0.2, total + 18),
+		cf = CFrame.new(cx, 0.02, cz),
+		color = Color3.fromRGB(255, 255, 255),
+		transparency = 0.45,
+		shadow = false,
+	})
+	for _, sx in ipairs({ -1, 1 }) do
+		local x = cx + sx * (Layout.DeckSize / 2 - 0.3)
+		local z = deckZ - Layout.DeckSize / 2 + 0.6
+		Util.part(base, {
+			name = "LanternPost",
+			size = Vector3.new(0.5, 5, 0.5),
+			cf = CFrame.new(x, cy + 2.5, z),
+			color = Color3.fromRGB(90, 65, 40),
+			material = Enum.Material.Wood,
+		})
+		local lamp = Util.part(base, {
+			name = "Lantern",
+			size = Vector3.new(1.1, 1.3, 1.1),
+			cf = CFrame.new(x, cy + 5.6, z),
+			color = Color3.fromRGB(255, 214, 120),
+			material = Enum.Material.Neon,
+			shadow = false,
+		})
+		Util.light(lamp, Color3.fromRGB(255, 210, 130), 14, 0.8)
+	end
+	local scenery = Instance.new("Folder")
+	scenery.Name = "Scenery"
+	scenery.Parent = base
+	local theme = Props.Themes[world.props] or Props.Themes.palms
+	local leftX = cx - size / 2 - rim / 2
+	local beach = total / 2 + 2 -- Strandecken außerhalb der Wiese
+	local spots = {
+		{ leftX - 0.5, cy, cz - size / 3, 0.9 },
+		{ leftX - 0.5, cy, cz, 0.8 },
+		{ leftX - 0.5, cy, cz + size / 4, 0.95 },
+		{ leftX + 0.5, cy, cz + size / 2 + 4, 0.7 },
+		{ cx - beach, 0.9, cz - beach, 1 },
+		{ cx + beach, 0.9, cz - beach, 0.9 },
+		{ cx - beach, 0.9, cz + beach, 0.85 },
+	}
+	for i, spot in ipairs(spots) do
+		local prop = Props.build(theme[((plot + i) % #theme) + 1], spot[4], ((plot * 7 + i * 3) % 10) / 10)
+		prop:PivotTo(CFrame.new(spot[1], spot[2], spot[3]) * CFrame.Angles(0, i * 1.7 + plot, 0))
+		prop.Parent = scenery
+	end
 
 	local items = Instance.new("Folder")
 	items.Name = "Items"

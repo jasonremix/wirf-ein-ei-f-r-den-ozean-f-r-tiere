@@ -114,6 +114,23 @@ GameConfig.Leaderboard = {
 }
 
 -- Codes (die Codes selbst stehen nur auf dem Server: src/server/Config/Codes.luau)
+-- Schlüpfen am Landepunkt: Auftauchen, Spannung (wächst mit der Seltenheit) und Zeigedauer
+GameConfig.Hatch = {
+	Settle = 0.4, -- s, Ei taucht nach dem Aufschlag auf
+	SuspenseBase = 0.75, -- s, Wackeln & Risse bei "Gewöhnlich"
+	SuspenseStep = 0.2, -- s mehr je Seltenheitsstufe
+	SuspenseMax = 2.2,
+	Show = 2.6, -- s, Tier steht in der Schale
+	ShowRare = 3.2, -- ab Legendär
+}
+
+-- Sekunden vom Aufschlag bis zum Aufplatzen des Eis (Client-Animation und Server-Ansage)
+function GameConfig.hatchDelay(rarityOrder: number): number
+	local h = GameConfig.Hatch
+	local r = math.clamp(rarityOrder, 1, 9)
+	return h.Settle + math.min(h.SuspenseMax, h.SuspenseBase + h.SuspenseStep * (r - 1))
+end
+
 GameConfig.Codes = {
 	MaxLength = 24,
 	-- Hinweis im Codes-Fenster, z. B. das nächste Like-Ziel

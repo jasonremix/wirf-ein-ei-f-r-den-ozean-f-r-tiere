@@ -8,7 +8,14 @@ passiv Münzen und arbeitest dich durch sechs Welten bis in den Galaxie-Ozean.
 
 * **Werfen:** 12 Katapulte, 5 Upgrades, aufladbarer Kraftmesser, sichtbare Flugbahn. Die
   Weite wird auf dem Server geprüft, die Belohnung hängt von der Weite ab, dazu Rekorde und
-  Level.
+  Level. Ein Glücks-Multiplikator (🍀 ×N) zeigt beim Aufladen, wie viel Glück der Wurf
+  bringt. Weitere Würfe geben mehr Glück.
+* **Schlüpfen:** Das Ei landet im Wasser, wackelt, bekommt leuchtende Risse und platzt auf.
+  Dann springt das Tier heraus. Jede Welt hat ihre eigene Brut-Animation. Seltenere Tiere
+  sorgen für mehr Spannung (Lichtsäule ab Legendär). Neue Arten und sehr seltene Funde
+  bekommen eine große Enthüllung mit „NEU!“, Einkommen, Glück und Konfetti.
+* **Wegweiser:** Weiße Pfeile führen Einsteiger um das Baufeld herum zum Katapult. Ein
+  Kreis markiert die Wurfzone.
 * **Tiere:** 78 Tiere in 9 Seltenheiten, 22 Eier (18 Welt-Eier, 4 Event-Eier). Jedes Tier hat
   eine eindeutige ID. Inventar, Einsetzen auf der Insel, passives Einkommen, Entwicklung in 3
   Stufen, Sperren und Löschen.
@@ -44,7 +51,7 @@ Das Spiel braucht keine hochgeladenen Assets. Vor der Veröffentlichung die Schr
 ## Tests
 
 ```bash
-lune run tests/run.luau   # 174 Tests: Einheit, Domäne, Balancing, Modelle, Client, Integration
+lune run tests/run.luau   # 179 Tests: Einheit, Domäne, Balancing, Modelle, Client, Integration
 selene src
 stylua --check src tests
 ```

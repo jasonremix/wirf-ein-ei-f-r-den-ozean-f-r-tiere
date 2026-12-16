@@ -26,6 +26,8 @@ Sound.Library = {
 	open = { id = "rbxasset://sounds/swoosh.wav", volume = 0.25, pitch = 1.6 },
 	build = { id = "rbxasset://sounds/snap.wav", volume = 0.6, pitch = 1 },
 	whoosh = { id = "rbxasset://sounds/swoosh.wav", volume = 0.5, pitch = 1.2 },
+	crack = { id = "rbxasset://sounds/snap.wav", volume = 0.5, pitch = 1.5 },
+	pop = { id = "rbxasset://sounds/swoosh.wav", volume = 0.7, pitch = 2.2 },
 }
 
 local NOTE = "rbxasset://sounds/electronicpingshort.wav"

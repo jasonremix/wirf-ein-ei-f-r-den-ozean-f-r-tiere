@@ -170,7 +170,8 @@ local function release(player: Player, angle: number, clientElapsed: number): (b
 		and live.luck >= LiveEvents.QuietAnnounceLuck
 		and rarity.order < Rarities.ById[LiveEvents.QuietAnnounceRarity].order
 	if rarity.announce and not quiet then
-		task.delay(visualTime, function()
+		-- erst wenn das Ei aufplatzt (sonst verrät die Ansage den Fund vorher)
+		task.delay(visualTime + GameConfig.hatchDelay(rarity.order), function()
 			Reg.Network.pushAll("Announce", {
 				text = string.format(
 					"%s hat %s (%s) bei %s geschlüpft!",

@@ -90,6 +90,26 @@ function Format.percent(fraction: number): string
 	return comma(string.format("%.4f", p)) .. " %"
 end
 
+-- Multiplikator: 1.347 -> "×1,35", 12.4 -> "×12,4", 250 -> "×250", 12500 -> "×12,5K"
+function Format.multiplier(m: number): string
+	if m ~= m or m <= 0 then
+		return "×1"
+	end
+	local out: string
+	if m >= 1000 then
+		out = Format.number(m)
+	elseif m >= 100 then
+		out = string.format("%d", math.floor(m + 0.5))
+	elseif m >= 10 then
+		out = comma(string.format("%.1f", math.floor(m * 10 + 0.5) / 10))
+	else
+		out = comma(string.format("%.2f", math.floor(m * 100 + 0.5) / 100))
+	end
+	out = string.gsub(out, ",0+$", "")
+	out = string.gsub(out, "(,%d-)0+$", "%1")
+	return "×" .. out
+end
+
 function Format.chance(percent: number): string
 	return Format.percent(percent / 100)
 end

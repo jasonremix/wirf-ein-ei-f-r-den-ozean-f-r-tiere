@@ -18,9 +18,10 @@ hochgeladenen Assets und keine manuell gebauten Teile in Studio.
 
 ```
               ┌────────────────────────── Client ──────────────────────────┐
-              │ UI (Kit, HUD, 13 Menüs, Notify)   Controller (Katapult,    │
-              │        ▲                          Welt, Prompts, Bauen,    │
-              │        │ State.changed            Haustiere)               │
+              │ UI (Kit, HUD, 15 Menüs, Notify)   Controller (Katapult,    │
+              │        ▲                          Schlüpfen, Wegweiser,    │
+              │        │ State.changed            Welt, Wetter, Prompts,   │
+              │        │                          Bauen, Haustiere)        │
               │   Core: Net ── State ── Signal ── Anim ── Sound            │
               └────────┬───────────────────────────────▲───────────────────┘
        RemoteFunction  │ "Request"(aktion, …)          │ RemoteEvent "Push"(art, daten)
@@ -132,10 +133,15 @@ gebaut.
 * **UI:**
   * `Kit` (Bausteine), `Theme`, `Root` (Ebenen World/HUD/Panels/Popups/Toasts), `HUD`,
     `Notify` (Toasts, Dialoge, Enthüllungen), `Goals`.
-  * 13 Menüs unter `UI/Panels`. Jedes Menü beschreibt sich mit `def()`. Das Menüsystem baut
+  * 15 Menüs unter `UI/Panels`. Jedes Menü beschreibt sich mit `def()`. Das Menüsystem baut
     das Fenster und aktualisiert es, sobald sich beobachtete Schlüssel ändern.
 * **Controller:**
-  * `Catapult`: Laden, Kraftmesser, Flugbahn-Vorschau, Flug, Kamera, Würfe anderer Spieler.
+  * `Catapult`: Laden, Kraftmesser, Flugbahn-Vorschau, Glücks-Anzeige, Flug, Kamera, Würfe
+    anderer Spieler.
+  * `Hatch`: Schlüpf-Szene am Landepunkt (Brut-Animation je Welt, Risse, Aufplatzen, Tier in
+    der Schale, Namensschild). Rein visuell, das Ergebnis kommt vom Server.
+  * `Guide`: Wegweiser-Pfeile und Wurfzone auf der eigenen Insel (nur lokal).
+  * `Weather`: Wetter-Effekte der weltweiten Events.
   * `World`: Atmosphäre und Musik pro Zone, Tier-Animationen.
   * `Prompts`: ProximityPrompts.
   * `Pets`: Begleiter folgen dem Spieler.

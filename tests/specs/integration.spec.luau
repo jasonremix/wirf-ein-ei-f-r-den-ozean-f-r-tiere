@@ -210,14 +210,31 @@ describe("Integration", function()
 			expect(profile.coins).toBeGreaterThan(coins0)
 			expect(profile.stats.bestDistance).toBeGreaterThan(0)
 
-			-- Flug, Landung und Nachladen laufen im Client ab
+			-- Flug, Landung und Nachladen laufen im Client ab; das Tier schlüpft aus dem gelandeten Ei
 			local landed = nil
+			local eggBeforeHatch = false
 			Catapult.landed:Connect(function(result)
 				landed = result
 			end)
-			world:advance(10)
+			for _ = 1, 100 do
+				world:advance(0.1)
+				if landed then
+					break
+				end
+				if H.workspace.ThrowEffects:FindFirstChild("HatchEgg", true) then
+					eggBeforeHatch = true
+				end
+			end
+			expect(eggBeforeHatch).toBe(true)
 			expect(landed ~= nil).toBe(true)
+			expect(H.workspace.ThrowEffects:FindFirstChild("HatchAnimal", true) ~= nil).toBe(true)
+			world:advance(10)
 			expect(landed.distance).toBe(profile.stats.bestDistance)
+			-- Erste Begegnung: als neu markiert, gespeichert und beim Client angekommen
+			expect(landed.hatch.new).toBe(true)
+			expect(profile.discovered[landed.hatch.animal]).toBe(true)
+			expect(State.data.discovered[landed.hatch.animal]).toBe(true)
+			expect(landed.luck >= 1).toBe(true)
 			expect(Catapult.state).toBe("idle")
 			expect(State.data.coins).toBe(profile.coins)
 			expect(State.data.stats.throws).toBe(1)

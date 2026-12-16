@@ -76,6 +76,7 @@ function DataSchema.default(): { [string]: any }
 		},
 		events = {},
 		codes = {}, -- eingelöste Codes: CODE -> Zeitpunkt
+		discovered = {}, -- bereits gefundene Tierarten: Tier-ID -> true (für "NEU!")
 		receipts = {},
 		likesGiven = {},
 		visitsGiven = {},
@@ -156,6 +157,7 @@ local DYNAMIC = {
 	inventory = true,
 	events = true,
 	codes = true,
+	discovered = true,
 	receipts = true,
 	likesGiven = true,
 	visitsGiven = true,
@@ -235,6 +237,7 @@ function DataSchema.prepare(raw: { [string]: any }?): { [string]: any }
 			data.pets[uid] = nil
 		else
 			pet.evo = math.clamp(math.floor(tonumber(pet.evo) or 0), 0, 3)
+			data.discovered[pet.id] = true
 			if pet.station and not data.island.items[pet.station] then
 				pet.station = nil
 			end

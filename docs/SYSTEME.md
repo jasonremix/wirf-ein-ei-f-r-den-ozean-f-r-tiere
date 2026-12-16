@@ -14,8 +14,40 @@ umgesetzt, über die Oberfläche bedienbar und durch Tests abgedeckt (siehe TEST
   2. Ein Kraftmesser schwingt (Periode 1,6 s, Maximum bei 0,8 s).
   3. Mit `↑/↓` wird der Winkel eingestellt, „bester Winkel“ (`G`) setzt ihn automatisch.
   4. Eine Flugbahn-Vorschau mit 22 Punkten zeigt den Wurf, Wind ist sichtbar.
-  5. Abwurf: Der Arm schwingt, das Ei fliegt sichtbar über den Ozean (Kamera folgt), landet
-     mit Platschen und schlüpft.
+  5. Abwurf: Der Arm schwingt, das Ei fliegt sichtbar über den Ozean (Kamera folgt) und
+     landet mit Platschen.
+  6. Schlüpfen am Landepunkt (`Controllers/Hatch`): Das Ei taucht auf, wackelt und bekommt
+     leuchtende Risse in der Farbe der Seltenheit. Dann platzt es auf (Splitter, Blitz,
+     Partikel) und das Tier springt heraus. Es steht in der unteren Schalenhälfte auf dem Wasser,
+     mit einem Namensschild (Name, Seltenheit, „NEU!“, eigenes Wurfglück). Die Kamera bleibt
+     dabei nah am Ei.
+* **Brut-Animation je Welt** (Seltenheit bestimmt die Spannung, `GameConfig.hatchDelay`:
+  1,15 s bei Gewöhnlich bis 2,6 s bei Geheim; ab Legendär zusätzlich eine Lichtsäule):
+
+  | Welt | Animation | Besonderheit |
+  |---|---|---|
+  | Tropisches Paradies | Wellen-Schaukeln | Blasen, Wasserfontäne |
+  | Eiskönigreich | Eis-Zittern | Ei steckt im Eisblock, Eissplitter |
+  | Wilder Dschungel | Blätter-Wirbel | dreht sich immer schneller, Blätter |
+  | Vulkaninsel | Lava-Kochen | glüht rot auf, hüpft, Feuer |
+  | Himmelskönigreich | Wolken-Schweben | schwebt auf Wolken hoch und plumpst zurück |
+  | Galaxie-Ozean | Sternen-Portal | kreiselt über einem Portalring, Sterne |
+  | Event-Eier | Party-Hüpfer | Regenbogen-Konfetti |
+
+  Würfe anderer Spieler schlüpfen genauso, bei „Wenig Grafik“ nur mit Spritzer.
+* **Glücks-Multiplikator:** Das Wurf-Panel zeigt `🍀 ×N`. Das ist Basisglück (Upgrade, Perk,
+  Labor, Pass, Boost, Wetter) × Weitenbonus der vorhergesagten Weite. Der Wert steigt beim
+  Aufladen mit der Kraft. Das tatsächliche Glück des Wurfs liefert der Server (`result.luck`).
+  Es steht auf Namensschild, Schlüpf-Karte und Enthüllung.
+* **Große Enthüllung** (`Notify.reveal`): bei einer neuen Art (Server merkt sich entdeckte
+  Arten in `discovered`) und ab Legendär. Sie zeigt Strahlen, das Tier, Name, Seltenheit,
+  Einkommen pro Sekunde, Glück, „NEU!“ und Konfetti. Tippen überspringt sie, sonst schließt
+  sie nach 3,5 s (ab Legendär 5,5 s). Die Ansage an alle Spieler kommt erst, wenn das Ei
+  aufplatzt.
+* **Wegweiser** (`Controllers/Guide`): Leuchtende weiße Pfeile führen vom Spawn am Baufeld
+  vorbei zum Katapult, mit Hinweistext. Ein gestrichelter Kreis markiert die Wurfzone. Sichtbar
+  für die ersten 30 Würfe, solange man nicht am Katapult steht. Abschaltbar über „Ziele &
+  Tipps“.
 * **Serverseitige Berechnung** (`ThrowActions`):
   * Die Flugbahn wird physikalisch simuliert (`Ballistics`): Schwerkraft, Luftwiderstand
     geteilt durch die Ei-Aerodynamik, Wind, ±3 % Streuung.

@@ -22,7 +22,6 @@ local Format = require(Shared.Logic.Format)
 local Layout = require(Shared.Logic.Layout)
 local CatapultModels = require(Shared.Visual.CatapultModels)
 local EggModels = require(Shared.Visual.EggModels)
-local AnimalModels = require(Shared.Visual.AnimalModels)
 local Util = require(Shared.Visual.Util)
 
 local Client = script.Parent.Parent
@@ -33,6 +32,7 @@ local Anim = require(Client.Core.Anim)
 local Signal = require(Client.Core.Signal)
 local HUD = require(Client.UI.HUD)
 local Notify = require(Client.UI.Notify)
+local Hatch = require(script.Parent.Hatch)
 
 local T = GameConfig.Throw
 local LocalPlayer = Players.LocalPlayer
@@ -160,6 +160,17 @@ end
 
 function Catapult.predict(power: number): number
 	return Ballistics.solve(Catapult.params(power)).distance
+end
+
+-- Glück eines Wurfs über diese Weite (Basisglück inkl. Boosts, Pässen und Wetter × Weitenbonus)
+function Catapult.luckAt(meters: number): number
+	return Stats.luck(State.data, State.statsCtx()) * Formulas.distanceLuck(math.max(0, meters))
+end
+
+local function showPrediction(power: number)
+	local meters = Catapult.predict(power)
+	HUD.throw.setPrediction(meters)
+	HUD.throw.setLuck(Catapult.luckAt(meters))
 end
 
 -- Aufschlagpunkt auf dem Ozean: dieselbe Abbildung wie die Distanzbojen der Welt
@@ -351,24 +362,24 @@ function Catapult.splash(pos: Vector3, big: boolean)
 	end)
 end
 
--- Das geschlüpfte Tier taucht am Aufschlagpunkt auf
-local function popAnimal(pos: Vector3, animalId: string)
-	if not Animals.ById[animalId] then
-		return
-	end
-	local model = AnimalModels.build(animalId, 0, 1.6)
-	makeVisualOnly(model)
-	model.Parent = fx()
-	local base = CFrame.new(pos) * CFrame.Angles(0, math.pi, 0)
-	Anim.run(3.2, function(_, t)
-		local rise = math.min(1, t / 0.5)
-		local sink = math.max(0, (t - 2.7) / 0.5)
-		local y = -3 + 5 * Anim.easeOut(rise) - 5 * sink
-		model:PivotTo(
-			base * CFrame.new(0, y + math.abs(math.sin(t * 6)) * 0.6 * (1 - sink), 0) * CFrame.Angles(0, t * 2, 0)
-		)
+-- Kamera bleibt während des Schlüpfens nah am Ei (bis kurz nach dem Aufplatzen)
+local function hatchCamera(pos: Vector3, seconds: number, token: number)
+	local target = CFrame.lookAt(pos + Vector3.new(13, 8, -19), pos + Vector3.new(0, 2.5, 0))
+	Anim.run(seconds, function(_, _, dt)
+		if token ~= camToken then
+			return
+		end
+		local cam = Workspace.CurrentCamera
+		if cam then
+			if cam.CameraType ~= Enum.CameraType.Scriptable then
+				cam.CameraType = Enum.CameraType.Scriptable
+			end
+			cam.CFrame = cam.CFrame:Lerp(target, math.clamp(dt * 3, 0, 1))
+		end
 	end, function()
-		model:Destroy()
+		if token == camToken then
+			Catapult.releaseCamera()
+		end
 	end)
 end
 
@@ -433,7 +444,9 @@ export type FlightOpts = {
 	own: boolean,
 	animal: string?,
 	rarity: string?,
-	onLand: (() -> ())?,
+	luck: number?, -- tatsächliches Wurfglück (eigene Würfe)
+	isNew: boolean?, -- erste Begegnung mit dieser Art
+	onLand: (() -> ())?, -- sobald das Tier aus dem Ei springt
 }
 
 function Catapult.fly(o: FlightOpts)
@@ -463,18 +476,28 @@ function Catapult.fly(o: FlightOpts)
 		local r = o.rarity and Rarities.ById[o.rarity]
 		local big = r ~= nil and r.order >= 5
 		Catapult.splash(landing, big)
-		if o.animal then
-			popAnimal(landing, o.animal)
-		end
-		if o.onLand then
+		-- Das Tier schlüpft aus dem gelandeten Ei (fremde Würfe bei "Wenig Grafik" nur als Spritzer)
+		local burstAt = 0
+		local skip = not o.own and settings().lowGraphics == true
+		if o.animal and Animals.ById[o.animal] and not skip then
+			local _, at = Hatch.play({
+				pos = landing,
+				eggId = o.eggId,
+				skin = o.skin,
+				animal = o.animal,
+				rarity = o.rarity,
+				own = o.own,
+				luck = o.luck,
+				isNew = o.isNew,
+				parent = fx(),
+				onHatched = o.onLand,
+			})
+			burstAt = at
+		elseif o.onLand then
 			o.onLand()
 		end
 		if follow and token == camToken then
-			Anim.after(1.6, function()
-				if token == camToken then
-					Catapult.releaseCamera()
-				end
-			end)
+			hatchCamera(landing, burstAt + 1.6, token)
 		end
 	end)
 end
@@ -510,16 +533,39 @@ function Catapult.autoAim()
 	Notify.toast(string.format("🎯 Bester Winkel bei diesem Wind: %d°", Catapult.angle), "info")
 end
 
+-- Einkommen eines frisch geschlüpften Tiers auf einer Station (mit allen Multiplikatoren)
+function Catapult.incomeOf(animalId: string): number
+	local a = Animals.ById[animalId]
+	if not a or not State.data then
+		return 0
+	end
+	return Formulas.petIncome(a.income, 0, 1) * Stats.incomeMultiplier(State.data, State.statsCtx())
+end
+
+-- Neue Arten und sehr seltene Funde bekommen die große Enthüllung
+function Catapult.wantsReveal(hatch: any): boolean
+	local animal = Animals.ById[hatch.animal]
+	local rarity = animal and Rarities.ById[animal.rarity]
+	if not rarity or hatch.autoDeleted then
+		return false
+	end
+	return hatch.new == true or rarity.order >= 5
+end
+
 local function onLanded(result: any)
 	local hatch = result.hatch or {}
 	local animal = Animals.ById[hatch.animal]
 	local rarity = animal and Rarities.ById[animal.rarity]
 	Notify.hatch(result)
-	if rarity then
-		Sound.reward(rarity.order)
-		if rarity.order >= 5 and not hatch.autoDeleted then
-			Notify.bigReveal(hatch.animal, 0, string.format("%s • %s", rarity.name, Format.distance(result.distance)))
-		end
+	if rarity and Catapult.wantsReveal(hatch) then
+		Notify.reveal({
+			animal = hatch.animal,
+			isNew = hatch.new == true,
+			luck = result.luck,
+			income = Catapult.incomeOf(hatch.animal),
+			subtitle = "📏 " .. Format.distance(result.distance or 0),
+			duration = if rarity.order >= 5 then 5.5 else 3.5,
+		})
 	end
 	if result.coins and result.coins > 0 then
 		Notify.float("+" .. Format.number(result.coins) .. " 🪙", Color3.fromRGB(255, 214, 64))
@@ -566,6 +612,8 @@ function Catapult.release()
 		own = true,
 		animal = result.hatch and result.hatch.animal,
 		rarity = result.hatch and result.hatch.rarity,
+		luck = result.luck,
+		isNew = result.hatch and result.hatch.new == true,
 		onLand = function()
 			onLanded(result)
 		end,
@@ -722,7 +770,7 @@ function Catapult._tick(dt: number)
 		Catapult.chargeElapsed += dt
 		local power = Formulas.meterValue(Catapult.chargeElapsed)
 		HUD.throw.setMeter(power)
-		HUD.throw.setPrediction(Catapult.predict(power))
+		showPrediction(power)
 		local l = loaded[myId]
 		if l and l.cat.Parent then
 			local rest, fire = armAngles(l.cat)
@@ -769,7 +817,7 @@ function Catapult._tick(dt: number)
 			local power = if Catapult.state == "charging" then Formulas.meterValue(Catapult.chargeElapsed) else 1
 			drawPreview(power)
 			if Catapult.state == "idle" then
-				HUD.throw.setPrediction(Catapult.predict(1))
+				showPrediction(1)
 			end
 		else
 			hidePreview()
