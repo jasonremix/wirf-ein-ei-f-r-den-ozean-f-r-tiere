@@ -9,6 +9,93 @@
 local fs = require("@lune/fs")
 local luau = require("@lune/luau")
 local process = require("@lune/process")
+local roblox = require("@lune/roblox")
+local task = require("@lune/task")
+
+-- Roblox-Datentypen und Instanzen (mit Prüfung der Eigenschaftsnamen gegen die Reflexionsdatenbank)
+-- für Rauchtests der Modellfabriken. Fehlende Methoden werden minimal nachgebildet.
+local ROBLOX_GLOBALS = {}
+for _, name in ipairs({
+	"Axes",
+	"BrickColor",
+	"CFrame",
+	"Color3",
+	"ColorSequence",
+	"ColorSequenceKeypoint",
+	"Enum",
+	"Faces",
+	"Font",
+	"Instance",
+	"NumberRange",
+	"NumberSequence",
+	"NumberSequenceKeypoint",
+	"PhysicalProperties",
+	"Ray",
+	"Rect",
+	"Region3",
+	"UDim",
+	"UDim2",
+	"Vector2",
+	"Vector3",
+	"Vector3int16",
+}) do
+	ROBLOX_GLOBALS[name] = roblox[name]
+end
+ROBLOX_GLOBALS.task = task
+ROBLOX_GLOBALS.Random = {
+	new = function(seed)
+		local state = seed or 12345
+		local r = {}
+		function r:NextNumber(a, b)
+			state = (state * 1103515245 + 12345) % 2147483648
+			local x = state / 2147483648
+			if a then
+				return a + (b - a) * x
+			end
+			return x
+		end
+		function r:NextInteger(a, b)
+			return math.floor(r:NextNumber(a, b + 1))
+		end
+		return r
+	end,
+}
+ROBLOX_GLOBALS.TweenInfo = {
+	new = function(...)
+		return { ... }
+	end,
+}
+
+local function pivotOf(inst)
+	if inst:IsA("BasePart") then
+		return inst.CFrame
+	end
+	if inst.PrimaryPart then
+		return inst.PrimaryPart.CFrame
+	end
+	for _, d in ipairs(inst:GetDescendants()) do
+		if d:IsA("BasePart") then
+			return d.CFrame
+		end
+	end
+	return roblox.CFrame.new()
+end
+local function pivotTo(inst, target)
+	local current = pivotOf(inst)
+	local delta = target * current:Inverse()
+	if inst:IsA("BasePart") then
+		inst.CFrame = target
+	end
+	for _, d in ipairs(inst:GetDescendants()) do
+		if d:IsA("BasePart") then
+			d.CFrame = delta * d.CFrame
+		end
+	end
+end
+for _, className in ipairs({ "Model", "BasePart" }) do
+	roblox.implementMethod(className, "GetPivot", pivotOf)
+	roblox.implementMethod(className, "PivotTo", pivotTo)
+end
 
 local ROOT = process.cwd
 if string.sub(ROOT, -1) ~= "/" then
@@ -22,6 +109,7 @@ local SERVICE_MAP = {
 	StarterPlayer = { StarterPlayerScripts = { Client = "src/client" } },
 }
 
+local STUB_SERVICES
 local moduleCache = {}
 local loading = {}
 local makeProxy
@@ -113,6 +201,25 @@ function makeProxy(info)
 	return setmetatable({ __info = info }, proxyMeta)
 end
 
+-- Minimale Nachbildungen für Rauchtests (keine Signale/Netzwerk)
+local tags = setmetatable({}, { __mode = "k" })
+STUB_SERVICES = {
+	CollectionService = {
+		AddTag = function(_, inst, tag)
+			tags[inst] = tags[inst] or {}
+			tags[inst][tag] = true
+		end,
+		HasTag = function(_, inst, tag)
+			return tags[inst] ~= nil and tags[inst][tag] == true
+		end,
+		RemoveTag = function(_, inst, tag)
+			if tags[inst] then
+				tags[inst][tag] = nil
+			end
+		end,
+	},
+}
+
 local services = {}
 local game = {
 	GetService = function(_, name)
@@ -123,6 +230,9 @@ local game = {
 		if map then
 			services[name] = makeProxy({ kind = "service", children = map, name = name })
 			return services[name]
+		end
+		if STUB_SERVICES[name] then
+			return STUB_SERVICES[name]
 		end
 		error("Service in Tests nicht verfügbar: " .. tostring(name))
 	end,
@@ -157,6 +267,9 @@ function loadModule(path, proxy)
 	loading[path] = true
 	local source = FILES[path]
 	local env = { script = proxy, require = customRequire, game = game }
+	for k, v in pairs(ROBLOX_GLOBALS) do
+		env[k] = v
+	end
 	local fn = luau.load(source, { debugName = path, environment = env })
 	local result = fn()
 	loading[path] = nil
@@ -281,6 +394,22 @@ baseEnv = {
 	ROOT = ROOT,
 	FILES = FILES,
 }
+for k, v in pairs(ROBLOX_GLOBALS) do
+	baseEnv[k] = v
+end
+
+-- Werkzeug-Modus: lune run tests/run.luau --script <datei> [args...]
+if process.args[1] == "--script" then
+	local path = process.args[2]
+	local source = FILES[path] or fs.readFile(ROOT .. path)
+	local env =
+		{ require = customRequire, game = game, ARGS = { table.unpack(process.args, 3) }, writeFile = fs.writeFile }
+	for k, v in pairs(baseEnv) do
+		env[k] = v
+	end
+	luau.load(source, { debugName = path, environment = env })()
+	return
+end
 
 local filter = process.args[1]
 local specDir = "tests/specs"

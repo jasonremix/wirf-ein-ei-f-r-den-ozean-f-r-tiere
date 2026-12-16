@@ -94,7 +94,15 @@ function EconomyActions.worldRequirements(profile: any, worldId: string): (boole
 		end
 		local best = profile.stats.bestByWorld[prev.id] or 0
 		if best < w.unlock.bestDistance then
-			table.insert(missing, string.format("Bestweite in %s: %d m (aktuell %d m)", prev.name, w.unlock.bestDistance, math.floor(best)))
+			table.insert(
+				missing,
+				string.format(
+					"Bestweite in %s: %d m (aktuell %d m)",
+					prev.name,
+					w.unlock.bestDistance,
+					math.floor(best)
+				)
+			)
 		end
 	end
 	if profile.rebirths < w.unlock.rebirths then
@@ -321,7 +329,8 @@ function EconomyActions.computeOffline(profile: any, ctx: Actions.Ctx): (number,
 	offlineCtx.now = 0 -- Tränke zählen offline nicht
 	offlineCtx.eventBonus = 0
 	local capped = math.min(elapsed, Stats.offlineHours(profile, offlineCtx) * 3600)
-	local amount = math.floor(Stats.incomePerSecond(profile, offlineCtx) * capped * Stats.offlineRate(profile, offlineCtx))
+	local amount =
+		math.floor(Stats.incomePerSecond(profile, offlineCtx) * capped * Stats.offlineRate(profile, offlineCtx))
 	if amount > 0 then
 		profile.offline.pending += amount
 		profile.offline.seconds = capped

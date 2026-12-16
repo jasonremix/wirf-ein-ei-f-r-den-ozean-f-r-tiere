@@ -106,7 +106,8 @@ local function execute(s: Session)
 		close(s, "Ein Spieler ist nicht mehr verfügbar", false)
 		return
 	end
-	local ok, err, data = TradeLogic.execute(pa, Reg.DataService.ctx(s.a), s.offers[s.a], pb, Reg.DataService.ctx(s.b), s.offers[s.b])
+	local ok, err, data =
+		TradeLogic.execute(pa, Reg.DataService.ctx(s.a), s.offers[s.a], pb, Reg.DataService.ctx(s.b), s.offers[s.b])
 	s.executing = false
 	if not ok then
 		s.ready = {}
@@ -187,7 +188,11 @@ local function request(player: Player, targetUserId: number): (boolean, string?)
 	end
 	requests[target] = requests[target] or {}
 	requests[target][player] = now + GameConfig.Trade.RequestTimeout
-	Reg.Network.push(target, "TradeRequest", { userId = player.UserId, name = player.DisplayName, expires = GameConfig.Trade.RequestTimeout })
+	Reg.Network.push(
+		target,
+		"TradeRequest",
+		{ userId = player.UserId, name = player.DisplayName, expires = GameConfig.Trade.RequestTimeout }
+	)
 	return true, nil
 end
 

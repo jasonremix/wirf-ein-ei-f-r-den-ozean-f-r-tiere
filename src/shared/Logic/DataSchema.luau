@@ -98,11 +98,12 @@ local migrations: { [number]: (data: { [string]: any }) -> () } = {
 	[2] = function(data)
 		if data.catapult then
 			local old = data.catapult
-			data.catapults = data.catapults or {
-				owned = { [Catapults.Default] = true },
-				equipped = Catapults.Default,
-				levels = {},
-			}
+			data.catapults = data.catapults
+				or {
+					owned = { [Catapults.Default] = true },
+					equipped = Catapults.Default,
+					levels = {},
+				}
 			if type(old.upgrades) == "table" then
 				data.catapults.levels[Catapults.Default] = old.upgrades
 			end

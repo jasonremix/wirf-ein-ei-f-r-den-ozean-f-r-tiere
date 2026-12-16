@@ -2,8 +2,24 @@
 -- Tägliche Belohnungen, Rebirth-Shop, Tränke (Boosts) und Tier-Evolution.
 
 export type DailyReward = { day: number, kind: string, amount: number, label: string, item: string? }
-export type Perk = { id: string, name: string, description: string, maxLevel: number, baseCost: number, perLevel: number, icon: string }
-export type Boost = { id: string, name: string, description: string, duration: number, gemPrice: number, multiplier: number, icon: string }
+export type Perk = {
+	id: string,
+	name: string,
+	description: string,
+	maxLevel: number,
+	baseCost: number,
+	perLevel: number,
+	icon: string,
+}
+export type Boost = {
+	id: string,
+	name: string,
+	description: string,
+	duration: number,
+	gemPrice: number,
+	multiplier: number,
+	icon: string,
+}
 export type EvoTier = { tier: number, name: string, multiplier: number, color: string? }
 
 local daily: { DailyReward } = {
@@ -17,19 +33,99 @@ local daily: { DailyReward } = {
 }
 
 local perks: { Perk } = {
-	{ id = "luck", name = "Glückspilz", description = "+10 % Glück pro Stufe", maxLevel = 15, baseCost = 1, perLevel = 0.10, icon = "🍀" },
-	{ id = "power", name = "Starker Arm", description = "+4 % Abwurfgeschwindigkeit pro Stufe", maxLevel = 15, baseCost = 1, perLevel = 0.04, icon = "💪" },
-	{ id = "coins", name = "Goldader", description = "+20 % Münzen pro Stufe", maxLevel = 20, baseCost = 1, perLevel = 0.20, icon = "🪙" },
-	{ id = "slots", name = "Großer Stall", description = "+20 Tierplätze pro Stufe", maxLevel = 15, baseCost = 1, perLevel = 20, icon = "🎒" },
-	{ id = "reload", name = "Schnellwurf", description = "-4 % Nachladezeit pro Stufe", maxLevel = 10, baseCost = 2, perLevel = 0.04, icon = "⏱️" },
-	{ id = "offline", name = "Zinseszins", description = "+8 % Offline-Rate pro Stufe", maxLevel = 10, baseCost = 1, perLevel = 0.08, icon = "🌙" },
-	{ id = "equip", name = "Rudelführer", description = "+1 ausrüstbares Tier pro Stufe", maxLevel = 3, baseCost = 5, perLevel = 1, icon = "🐾" },
+	{
+		id = "luck",
+		name = "Glückspilz",
+		description = "+10 % Glück pro Stufe",
+		maxLevel = 15,
+		baseCost = 1,
+		perLevel = 0.10,
+		icon = "🍀",
+	},
+	{
+		id = "power",
+		name = "Starker Arm",
+		description = "+4 % Abwurfgeschwindigkeit pro Stufe",
+		maxLevel = 15,
+		baseCost = 1,
+		perLevel = 0.04,
+		icon = "💪",
+	},
+	{
+		id = "coins",
+		name = "Goldader",
+		description = "+20 % Münzen pro Stufe",
+		maxLevel = 20,
+		baseCost = 1,
+		perLevel = 0.20,
+		icon = "🪙",
+	},
+	{
+		id = "slots",
+		name = "Großer Stall",
+		description = "+20 Tierplätze pro Stufe",
+		maxLevel = 15,
+		baseCost = 1,
+		perLevel = 20,
+		icon = "🎒",
+	},
+	{
+		id = "reload",
+		name = "Schnellwurf",
+		description = "-4 % Nachladezeit pro Stufe",
+		maxLevel = 10,
+		baseCost = 2,
+		perLevel = 0.04,
+		icon = "⏱️",
+	},
+	{
+		id = "offline",
+		name = "Zinseszins",
+		description = "+8 % Offline-Rate pro Stufe",
+		maxLevel = 10,
+		baseCost = 1,
+		perLevel = 0.08,
+		icon = "🌙",
+	},
+	{
+		id = "equip",
+		name = "Rudelführer",
+		description = "+1 ausrüstbares Tier pro Stufe",
+		maxLevel = 3,
+		baseCost = 5,
+		perLevel = 1,
+		icon = "🐾",
+	},
 }
 
 local boosts: { Boost } = {
-	{ id = "coins", name = "Münztrank", description = "2x Münzen für 15 Minuten", duration = 900, gemPrice = 40, multiplier = 2, icon = "🪙" },
-	{ id = "luck", name = "Glückstrank", description = "2x Glück für 15 Minuten", duration = 900, gemPrice = 50, multiplier = 2, icon = "🍀" },
-	{ id = "power", name = "Krafttrank", description = "+25 % Wurfkraft für 10 Minuten", duration = 600, gemPrice = 60, multiplier = 1.25, icon = "💪" },
+	{
+		id = "coins",
+		name = "Münztrank",
+		description = "2x Münzen für 15 Minuten",
+		duration = 900,
+		gemPrice = 40,
+		multiplier = 2,
+		icon = "🪙",
+	},
+	{
+		id = "luck",
+		name = "Glückstrank",
+		description = "2x Glück für 15 Minuten",
+		duration = 900,
+		gemPrice = 50,
+		multiplier = 2,
+		icon = "🍀",
+	},
+	{
+		id = "power",
+		name = "Krafttrank",
+		description = "+25 % Wurfkraft für 10 Minuten",
+		duration = 600,
+		gemPrice = 60,
+		multiplier = 1.25,
+		icon = "💪",
+	},
 }
 
 local evo: { EvoTier } = {

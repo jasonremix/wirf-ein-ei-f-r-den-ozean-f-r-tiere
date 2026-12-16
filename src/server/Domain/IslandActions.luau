@@ -20,7 +20,14 @@ end
 
 -- Kauft ein Gebäude (Station oder einzigartiges Gebäude) und platziert es bei (x, z).
 -- Fehlt die Position, wird automatisch der erste freie Platz gewählt.
-function IslandActions.buyBuilding(profile: any, ctx: Actions.Ctx, buildingId: string, x: number?, z: number?, r: number?): (boolean, string?, any)
+function IslandActions.buyBuilding(
+	profile: any,
+	ctx: Actions.Ctx,
+	buildingId: string,
+	x: number?,
+	z: number?,
+	r: number?
+): (boolean, string?, any)
 	local def = Buildings.ById[buildingId]
 	if not def then
 		return false, "Unbekanntes Gebäude", nil
@@ -61,7 +68,12 @@ function IslandActions.buyBuilding(profile: any, ctx: Actions.Ctx, buildingId: s
 end
 
 -- Dekoration im Shop kaufen (landet im Dekorationsinventar)
-function IslandActions.buyDecoration(profile: any, ctx: Actions.Ctx, decoId: string, count: number): (boolean, string?, any)
+function IslandActions.buyDecoration(
+	profile: any,
+	ctx: Actions.Ctx,
+	decoId: string,
+	count: number
+): (boolean, string?, any)
 	local def = Buildings.DecorationById[decoId]
 	if not def then
 		return false, "Unbekannte Dekoration", nil
@@ -81,7 +93,14 @@ function IslandActions.buyDecoration(profile: any, ctx: Actions.Ctx, decoId: str
 	return true, nil, { deco = decoId, count = count }
 end
 
-function IslandActions.placeDecoration(profile: any, ctx: Actions.Ctx, decoId: string, x: number, z: number, r: number?): (boolean, string?, any)
+function IslandActions.placeDecoration(
+	profile: any,
+	ctx: Actions.Ctx,
+	decoId: string,
+	x: number,
+	z: number,
+	r: number?
+): (boolean, string?, any)
 	if not Buildings.DecorationById[decoId] then
 		return false, "Unbekannte Dekoration", nil
 	end
@@ -106,7 +125,14 @@ function IslandActions.placeDecoration(profile: any, ctx: Actions.Ctx, decoId: s
 	return true, nil, { itemId = itemId }
 end
 
-function IslandActions.move(profile: any, ctx: Actions.Ctx, itemId: string, x: number, z: number, r: number?): (boolean, string?)
+function IslandActions.move(
+	profile: any,
+	ctx: Actions.Ctx,
+	itemId: string,
+	x: number,
+	z: number,
+	r: number?
+): (boolean, string?)
 	local item = profile.island.items[itemId]
 	if not item then
 		return false, "Objekt nicht gefunden"
@@ -284,7 +310,12 @@ end
 
 local ACCESS_MODES = { all = true, friends = true, none = true }
 
-function IslandActions.setAccess(profile: any, ctx: Actions.Ctx, mode: string, friendsBuild: boolean): (boolean, string?)
+function IslandActions.setAccess(
+	profile: any,
+	ctx: Actions.Ctx,
+	mode: string,
+	friendsBuild: boolean
+): (boolean, string?)
 	if not ACCESS_MODES[mode] then
 		return false, "Ungültiger Modus"
 	end

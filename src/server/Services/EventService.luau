@@ -59,7 +59,10 @@ function EventService.Start()
 				currentId = id
 				Reg.Network.pushAll("Event", EventService.info())
 				if now then
-					Reg.Network.pushAll("Announce", { text = "🎉 Neues Event: " .. now.name .. "!", color = now.color2 })
+					Reg.Network.pushAll(
+						"Announce",
+						{ text = "🎉 Neues Event: " .. now.name .. "!", color = now.color2 }
+					)
 				end
 			end
 		end

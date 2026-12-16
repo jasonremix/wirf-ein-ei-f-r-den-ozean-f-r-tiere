@@ -134,9 +134,11 @@ local function processRefresh()
 		local model = islands[player]
 		local profile = Reg.DataService.get(player)
 		if model and profile then
-			local ok, err = pcall(IslandBuilder.sync, model, profile, player)
+			local ok, result = pcall(IslandBuilder.sync, model, profile, player)
 			if not ok then
-				warn("[IslandService] Sync-Fehler, baue neu: " .. tostring(err))
+				warn("[IslandService] Sync-Fehler, baue neu: " .. tostring(result))
+				build(player)
+			elseif result == false then
 				build(player)
 			end
 		end
@@ -244,7 +246,11 @@ local function enforceAccess()
 							if not canAccess(owner, visitor) then
 								local hx, hy, hz = Layout.hubCenter(worldIndexOf(profile))
 								Reg.SecurityService.teleport(visitor, CFrame.new(hx, hy + 5, hz))
-								Reg.Network.toast(visitor, "🚫 Du hast keinen Zutritt zur Insel von " .. owner.DisplayName, "error")
+								Reg.Network.toast(
+									visitor,
+									"🚫 Du hast keinen Zutritt zur Insel von " .. owner.DisplayName,
+									"error"
+								)
 							end
 						end
 					end
@@ -285,11 +291,22 @@ local function visit(visitor: Player, owner: Player): (boolean, string?)
 				end
 			end
 			local octx = Reg.DataService.ctx(owner)
-			local tip = Formulas.visitorTip(Stats.incomePerSecond(op, Actions.stats(octx)), Stats.buildingLevel(op, "guesthouse"))
+			local tip = Formulas.visitorTip(
+				Stats.incomePerSecond(op, Actions.stats(octx)),
+				Stats.buildingLevel(op, "guesthouse")
+			)
 			Actions.addCoins(op, octx, tip)
 			op.stats.visits += 1
 			octx.dirty("stats")
-			Reg.Network.toast(owner, string.format("👋 %s besucht deine Insel! +%s Münzen Trinkgeld", visitor.DisplayName, Format.number(tip)), "success")
+			Reg.Network.toast(
+				owner,
+				string.format(
+					"👋 %s besucht deine Insel! +%s Münzen Trinkgeld",
+					visitor.DisplayName,
+					Format.number(tip)
+				),
+				"success"
+			)
 		end
 	end
 	return true, nil
@@ -369,29 +386,37 @@ local function registerRemotes()
 			return IslandActions.buyDecoration(profile, ctx, id, count)
 		end)
 	end)
-	N.handle("PlaceDecoration", { args = { "string", "int", "int", "int?", "int?" }, rate = 6 }, function(player, id, x, z, r, ownerUserId)
-		local owner, err = resolveTarget(player, ownerUserId, true)
-		if not owner then
-			return false, err
+	N.handle(
+		"PlaceDecoration",
+		{ args = { "string", "int", "int", "int?", "int?" }, rate = 6 },
+		function(player, id, x, z, r, ownerUserId)
+			local owner, err = resolveTarget(player, ownerUserId, true)
+			if not owner then
+				return false, err
+			end
+			return withOwner(owner, function(profile, ctx)
+				return IslandActions.placeDecoration(profile, ctx, id, x, z, r)
+			end)
 		end
-		return withOwner(owner, function(profile, ctx)
-			return IslandActions.placeDecoration(profile, ctx, id, x, z, r)
-		end)
-	end)
-	N.handle("MoveItem", { args = { "string", "int", "int", "int?", "int?" }, rate = 6 }, function(player, itemId, x, z, r, ownerUserId)
-		local owner, err = resolveTarget(player, ownerUserId, true)
-		if not owner then
-			return false, err
+	)
+	N.handle(
+		"MoveItem",
+		{ args = { "string", "int", "int", "int?", "int?" }, rate = 6 },
+		function(player, itemId, x, z, r, ownerUserId)
+			local owner, err = resolveTarget(player, ownerUserId, true)
+			if not owner then
+				return false, err
+			end
+			local profile = Reg.DataService.get(owner)
+			local item = profile.island.items[itemId]
+			if owner ~= player and (not item or item.kind ~= "decoration") then
+				return false, "Freunde dürfen nur Dekorationen verschieben"
+			end
+			return withOwner(owner, function(p, ctx)
+				return IslandActions.move(p, ctx, itemId, x, z, r)
+			end)
 		end
-		local profile = Reg.DataService.get(owner)
-		local item = profile.island.items[itemId]
-		if owner ~= player and (not item or item.kind ~= "decoration") then
-			return false, "Freunde dürfen nur Dekorationen verschieben"
-		end
-		return withOwner(owner, function(p, ctx)
-			return IslandActions.move(p, ctx, itemId, x, z, r)
-		end)
-	end)
+	)
 	N.handle("RemoveItem", { args = { "string", "int?" }, rate = 6 }, function(player, itemId, ownerUserId)
 		local owner, err = resolveTarget(player, ownerUserId, true)
 		if not owner then
@@ -476,7 +501,9 @@ local function registerRemotes()
 					charm = Stats.charm(p),
 					stations = Stats.stationCount(p),
 					canVisit = canAccess(owner, player),
-					canBuild = owner ~= player and IslandService.isFriend(owner, player) and p.island.access.friendsBuild == true,
+					canBuild = owner ~= player
+						and IslandService.isFriend(owner, player)
+						and p.island.access.friendsBuild == true,
 					expansion = p.island.expansion,
 					plot = playerPlot[owner],
 				})
@@ -494,7 +521,15 @@ local function registerRemotes()
 			return false, err
 		end
 		local p = Reg.DataService.get(owner)
-		return true, nil, { decorations = p.decorations, items = p.island.items, expansion = p.island.expansion, world = p.worlds.current, plot = playerPlot[owner] }
+		return true,
+			nil,
+			{
+				decorations = p.decorations,
+				items = p.island.items,
+				expansion = p.island.expansion,
+				world = p.worlds.current,
+				plot = playerPlot[owner],
+			}
 	end)
 end
 

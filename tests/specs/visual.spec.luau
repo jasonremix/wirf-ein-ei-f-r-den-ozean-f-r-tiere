@@ -1,0 +1,156 @@
+--!nocheck
+-- Rauchtests der Modellfabriken mit echten Roblox-Instanzen (Lune). Jede ungültige
+-- Eigenschaft oder falsche Typzuweisung würde hier einen Fehler auslösen.
+
+local Shared = game:GetService("ReplicatedStorage").Shared
+local Animals = require(Shared.Config.Animals)
+
+local function countParts(model)
+	local n = 0
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("BasePart") then
+			n += 1
+		end
+	end
+	return n
+end
+
+describe("Tiermodelle", function()
+	local AnimalModels = require(Shared.Visual.AnimalModels)
+	it("baut jedes Tier in allen Entwicklungsstufen", function()
+		for _, a in ipairs(Animals.List) do
+			for evo = 0, 3 do
+				local ok, model = pcall(AnimalModels.build, a.id, evo)
+				if not ok then
+					error(a.id .. " (Stufe " .. evo .. "): " .. tostring(model))
+				end
+				expect(model.PrimaryPart ~= nil).toBeTruthy()
+				local n = countParts(model)
+				if n < 6 or n > 70 then
+					error(a.id .. " hat unplausible Teileanzahl " .. n)
+				end
+				expect(model:GetAttribute("Height")).toBeGreaterThan(0.5)
+			end
+		end
+	end)
+	it("Entwicklung vergrößert das Tier", function()
+		expect(AnimalModels.scaleOf("trop_krabbe", 3)).toBeGreaterThan(AnimalModels.scaleOf("trop_krabbe", 0))
+	end)
+end)
+
+describe("Weitere Modelle", function()
+	local Eggs = require(Shared.Config.Eggs)
+	local Catapults = require(Shared.Config.Catapults)
+	local Buildings = require(Shared.Config.Buildings)
+	local Cosmetics = require(Shared.Config.Cosmetics)
+	local EggModels = require(Shared.Visual.EggModels)
+	local CatapultModels = require(Shared.Visual.CatapultModels)
+	local BuildingModels = require(Shared.Visual.BuildingModels)
+	local DecorationModels = require(Shared.Visual.DecorationModels)
+	local Props = require(Shared.Visual.Props)
+
+	it("baut alle Eier mit allen Ei-Skins", function()
+		for _, egg in ipairs(Eggs.List) do
+			for _, c in ipairs(Cosmetics.List) do
+				if c.slot == "eggSkin" then
+					local m = EggModels.build(egg.id, c.id)
+					expect(m.PrimaryPart ~= nil).toBeTruthy()
+				end
+			end
+		end
+	end)
+	it("baut alle Katapulte mit Arm, Ei-Platz und Winkeln", function()
+		for _, cat in ipairs(Catapults.List) do
+			local m = CatapultModels.build(cat.id, "cskin_pink")
+			local arm = m:FindFirstChild("Arm")
+			expect(arm ~= nil).toBeTruthy()
+			expect(arm.PrimaryPart ~= nil).toBeTruthy()
+			expect(arm:FindFirstChild("EggSlot") ~= nil).toBeTruthy()
+			expect(type(m:GetAttribute("RestAngle"))).toBe("number")
+			expect(type(m:GetAttribute("FireAngle"))).toBe("number")
+		end
+	end)
+	it("Katapultarm lässt sich drehen", function()
+		local m = CatapultModels.build("cat_holz")
+		local slot = m.Arm.EggSlot
+		local before = slot.CFrame.Position
+		CatapultModels.setArmAngle(m, m:GetAttribute("FireAngle"))
+		local after = slot.CFrame.Position
+		expect((after - before).Magnitude).toBeGreaterThan(3)
+		-- abgefeuert liegt das Ei weiter vorne (+Z) und höher
+		expect(after.Z).toBeGreaterThan(before.Z)
+	end)
+	it("baut alle Gebäude in allen Stufen", function()
+		for _, b in ipairs(Buildings.Buildings) do
+			for level = 1, b.maxLevel do
+				local m = BuildingModels.build(b.id, level, 6)
+				expect(m.PrimaryPart ~= nil).toBeTruthy()
+				expect(m:FindFirstChild("Sign") ~= nil).toBeTruthy()
+			end
+		end
+		expect(BuildingModels.build("station", 1, 6):FindFirstChild("AnimalSpot") ~= nil).toBeTruthy()
+		expect(BuildingModels.build("lab", 1, 6):FindFirstChild("Output") ~= nil).toBeTruthy()
+	end)
+	it("baut alle Dekorationen", function()
+		for _, d in ipairs(Buildings.Decorations) do
+			local m = DecorationModels.build(d.id, 6)
+			expect(#m:GetChildren()).toBeGreaterThan(1)
+		end
+	end)
+	it("baut alle Requisiten", function()
+		for _, kind in ipairs(Props.Kinds) do
+			expect(#Props.build(kind, 1, 0.5):GetChildren()).toBeGreaterThan(1)
+		end
+	end)
+end)
+
+describe("Welten und Inseln", function()
+	local Server = game:GetService("ServerScriptService").Server
+	local WorldBuilder = require(Server.World.WorldBuilder)
+	local IslandBuilder = require(Server.World.IslandBuilder)
+	local Worlds = require(Shared.Config.Worlds)
+	local DataSchema = require(Shared.Logic.DataSchema)
+
+	it("baut alle sechs Welten", function()
+		local root = Instance.new("Folder")
+		for _, w in ipairs(Worlds.List) do
+			local zone = WorldBuilder.buildZone(w.index, root)
+			local n = 0
+			for _ in pairs(zone.portals) do
+				n += 1
+			end
+			expect(n).toBe(#Worlds.List)
+			expect(zone.plots[8] ~= nil).toBeTruthy()
+			WorldBuilder.setPlotOccupied(zone, 3, true)
+			WorldBuilder.updateBoards(
+				zone,
+				{ { id = "distance", format = "distance", entries = { { name = "Test", value = 123.4 } } } }
+			)
+		end
+	end)
+	it("baut eine Insel und synchronisiert Änderungen inkrementell", function()
+		local profile = DataSchema.default()
+		profile.island.items.i1 = { kind = "building", id = "station", x = 0, z = 0, r = 0, level = 1 }
+		profile.island.items.i2 = { kind = "building", id = "lab", x = 4, z = 0, r = 1, level = 2 }
+		profile.island.items.i3 = { kind = "decoration", id = "deco_palme", x = 0, z = 5, r = 0 }
+		profile.pets.p1 = { id = "trop_affe", evo = 1, locked = false, equipped = false, station = "i1", t = 0 }
+		local player = { UserId = 42, DisplayName = "Tester", Name = "Tester" }
+		local model = IslandBuilder.build(2, 1, profile, player)
+		local items = model.Items
+		expect(#items:GetChildren()).toBe(3)
+		expect(items.i1:FindFirstChild("Animal") ~= nil).toBeTruthy()
+		expect(model:FindFirstChild("Catapult") ~= nil).toBeTruthy()
+		local labBefore = items.i2
+		-- Änderung: Station aufwerten, Deko entfernen
+		profile.island.items.i1.level = 2
+		profile.island.items.i3 = nil
+		expect(IslandBuilder.sync(model, profile, player)).toBe(true)
+		expect(#items:GetChildren()).toBe(2)
+		expect(items.i2 == labBefore).toBeTruthy() -- unverändert, nicht neu gebaut
+		expect(items.i1:GetAttribute("Sig")).toBe("building|station|0|0|0|2|trop_affe:1")
+		IslandBuilder.updateLabels(model, profile, nil)
+		-- Erweiterung erzwingt Neuaufbau
+		profile.island.expansion = 2
+		expect(IslandBuilder.sync(model, profile, player)).toBe(false)
+	end)
+end)

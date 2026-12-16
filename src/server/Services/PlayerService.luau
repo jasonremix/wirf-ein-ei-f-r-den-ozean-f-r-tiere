@@ -131,7 +131,12 @@ local function attachNameplate(player: Player, character: Model)
 		local ok, color = pcall(Color3.fromHex, player:GetAttribute("TitleColor") or "#FFFFFF")
 		title.TextColor3 = if ok then color else Color3.new(1, 1, 1)
 		local vip = if player:GetAttribute("VIP") then "👑 " else ""
-		level.Text = string.format("%sLv. %d  •  %d🔄", vip, player:GetAttribute("Level") or 1, player:GetAttribute("Rebirths") or 0)
+		level.Text = string.format(
+			"%sLv. %d  •  %d🔄",
+			vip,
+			player:GetAttribute("Level") or 1,
+			player:GetAttribute("Rebirths") or 0
+		)
 	end
 	update()
 	local connections = {}

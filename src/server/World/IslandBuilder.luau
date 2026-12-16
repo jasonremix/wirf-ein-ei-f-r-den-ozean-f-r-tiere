@@ -1,0 +1,488 @@
+--!strict
+-- Baut und aktualisiert die Tycoon-Insel eines Spielers: Inselkörper, Baufeld, Katapult-Plattform,
+-- Katapult, Gebäude, Dekorationen, Tiere auf Stationen, Sammelfeld und Schilder.
+-- sync() arbeitet inkrementell: nur geänderte Objekte werden neu gebaut.
+
+local CollectionService = game:GetService("CollectionService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage.Shared
+local GameConfig = require(Shared.Config.GameConfig)
+local Worlds = require(Shared.Config.Worlds)
+local Animals = require(Shared.Config.Animals)
+local Buildings = require(Shared.Config.Buildings)
+local Catapults = require(Shared.Config.Catapults)
+local Rarities = require(Shared.Config.Rarities)
+local Layout = require(Shared.Logic.Layout)
+local Grid = require(Shared.Logic.Grid)
+local Stats = require(Shared.Logic.Stats)
+local Formulas = require(Shared.Logic.Formulas)
+local Format = require(Shared.Logic.Format)
+local Util = require(Shared.Visual.Util)
+local AnimalModels = require(Shared.Visual.AnimalModels)
+local CatapultModels = require(Shared.Visual.CatapultModels)
+local BuildingModels = require(Shared.Visual.BuildingModels)
+local DecorationModels = require(Shared.Visual.DecorationModels)
+
+local IslandBuilder = {}
+
+local CELL = GameConfig.CellSize
+
+local function worldOf(profile: any): any
+	return Worlds.ById[profile.worlds.current] or Worlds.List[1]
+end
+
+local function prompt(
+	parent: Instance,
+	action: string,
+	actionText: string,
+	objectText: string,
+	extra: { [string]: any }?
+): ProximityPrompt
+	local pp = Instance.new("ProximityPrompt")
+	pp.ActionText = actionText
+	pp.ObjectText = objectText
+	pp.HoldDuration = 0
+	pp.MaxActivationDistance = 14
+	pp.RequiresLineOfSight = false
+	pp.KeyboardKeyCode = Enum.KeyCode.E
+	pp.GamepadKeyCode = Enum.KeyCode.ButtonX
+	pp.Style = Enum.ProximityPromptStyle.Default
+	pp:SetAttribute("Action", action)
+	if extra then
+		for k, v in pairs(extra) do
+			pp:SetAttribute(k, v)
+		end
+	end
+	pp.Parent = parent
+	return pp
+end
+
+local function labelGui(parent: Instance, offset: Vector3, lines: number, maxDistance: number?): BillboardGui
+	local gui = Util.billboard(parent, UDim2.fromOffset(240, 26 * lines), offset, maxDistance or 90)
+	gui.Name = "Label"
+	local layout = Instance.new("UIListLayout")
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	layout.Parent = gui
+	for i = 1, lines do
+		local t = Util.text(gui, "", { name = "Line" .. i, size = UDim2.new(1, 0, 1 / lines, 0) })
+		t.LayoutOrder = i
+	end
+	return gui
+end
+
+local function setLine(gui: Instance?, i: number, text: string, color: Color3?)
+	if not gui then
+		return
+	end
+	local t = gui:FindFirstChild("Line" .. i) :: TextLabel?
+	if t then
+		if t.Text ~= text then
+			t.Text = text
+		end
+		if color then
+			t.TextColor3 = color
+		end
+	end
+end
+
+------------------------------------------------------------------------------------------
+-- Objekte auf dem Baufeld
+------------------------------------------------------------------------------------------
+local function itemSignature(profile: any, itemId: string, item: any, occupants: { [string]: string }): string
+	local sig = string.format("%s|%s|%d|%d|%d|%d", item.kind, item.id, item.x, item.z, item.r or 0, item.level or 1)
+	if item.kind == "building" and item.id == "station" then
+		local uid = occupants[itemId]
+		local pet = uid and profile.pets[uid]
+		if pet then
+			sig ..= "|" .. pet.id .. ":" .. tostring(pet.evo or 0)
+		end
+	end
+	return sig
+end
+
+local function itemCFrame(model: Model, item: any, profile: any): CFrame
+	local cx, cy, cz =
+		model:GetAttribute("CX") :: number, model:GetAttribute("CY") :: number, model:GetAttribute("CZ") :: number
+	local size = Grid.itemSize(item.kind, item.id) or 1
+	local lx, lz = Grid.toLocal(item.x, item.z, size, profile.island.expansion)
+	return CFrame.new(cx + lx, cy, cz + lz) * CFrame.Angles(0, (item.r or 0) * math.pi / 2, 0)
+end
+
+local function buildItem(
+	model: Model,
+	itemId: string,
+	item: any,
+	profile: any,
+	occupants: { [string]: string },
+	ownerId: number
+): Model?
+	local cf = itemCFrame(model, item, profile)
+	local m: Model
+	if item.kind == "building" then
+		m = BuildingModels.build(item.id, item.level or 1, CELL)
+	elseif item.kind == "decoration" then
+		m = DecorationModels.build(item.id, CELL)
+	else
+		return nil
+	end
+	m.Name = itemId
+	m:SetAttribute("ItemId", itemId)
+	m:SetAttribute("Kind", item.kind)
+	m:SetAttribute("Id", item.id)
+	m:SetAttribute("Sig", itemSignature(profile, itemId, item, occupants))
+	m:PivotTo(cf)
+	if item.kind == "building" then
+		local b = Buildings.ById[item.id]
+		local signPart = m:FindFirstChild("Sign") :: BasePart?
+		local anchor: Instance = signPart or (m.PrimaryPart :: Instance)
+		if item.id == "station" then
+			local uid = occupants[itemId]
+			local pet = uid and profile.pets[uid]
+			local spot = m:FindFirstChild("AnimalSpot") :: BasePart?
+			if pet and spot then
+				local animal = AnimalModels.build(pet.id, pet.evo or 0, 1.35)
+				animal.Name = "Animal"
+				local floorCf = spot.CFrame * CFrame.new(0, spot.Size.Y / 2, 0)
+				animal:PivotTo(floorCf)
+				animal.Parent = m
+				CollectionService:AddTag(animal, "IslandAnimal")
+				local a = Animals.ById[pet.id]
+				local gui = labelGui(anchor, Vector3.new(0, 2.2, 0), 2, 70)
+				setLine(gui, 1, a and a.name or "?", Util.color(Rarities.ById[a and a.rarity or "common"].color))
+				setLine(gui, 2, "")
+			else
+				local gui = labelGui(anchor, Vector3.new(0, 2.2, 0), 2, 70)
+				setLine(gui, 1, "Leere Station", Color3.fromRGB(255, 230, 150))
+				setLine(gui, 2, "Tier platzieren!")
+			end
+			prompt(
+				spot or anchor,
+				"Station",
+				if pet then "Verwalten" else "Tier platzieren",
+				"Tierstation Lv. " .. (item.level or 1),
+				{ ItemId = itemId, Owner = ownerId }
+			)
+		else
+			local gui = labelGui(anchor, Vector3.new(0, 2.2, 0), 2, 80)
+			setLine(
+				gui,
+				1,
+				string.format("%s %s Lv. %d", b and b.icon or "", b and b.name or item.id, item.level or 1),
+				Color3.fromRGB(255, 240, 190)
+			)
+			setLine(gui, 2, "")
+			if item.id == "lab" then
+				local out = m:FindFirstChild("Output") :: BasePart?
+				prompt(out or anchor, "LabCollect", "Eier abholen", "Eier-Labor", { ItemId = itemId, Owner = ownerId })
+			end
+			prompt(
+				m.PrimaryPart :: Instance,
+				"Building",
+				"Ansehen",
+				(b and b.name or item.id),
+				{ ItemId = itemId, Owner = ownerId }
+			)
+		end
+	end
+	return m
+end
+
+local function syncItems(model: Model, profile: any, ownerId: number)
+	local folder = model:FindFirstChild("Items") :: Folder
+	local occupants = Stats.stationOccupants(profile)
+	for _, child in ipairs(folder:GetChildren()) do
+		local item = profile.island.items[child.Name]
+		if not item or child:GetAttribute("Sig") ~= itemSignature(profile, child.Name, item, occupants) then
+			child:Destroy()
+		end
+	end
+	for itemId, item in pairs(profile.island.items) do
+		if not folder:FindFirstChild(itemId) then
+			local m = buildItem(model, itemId, item, profile, occupants, ownerId)
+			if m then
+				m.Parent = folder
+			end
+		end
+	end
+end
+
+------------------------------------------------------------------------------------------
+-- Katapult
+------------------------------------------------------------------------------------------
+local function catapultSignature(profile: any): string
+	local levels = profile.catapults.levels[profile.catapults.equipped] or {}
+	local total = 0
+	for _, v in pairs(levels) do
+		total += v
+	end
+	return string.format(
+		"%s|%s|%d",
+		profile.catapults.equipped,
+		tostring(profile.cosmetics.equipped.catapultSkin),
+		total
+	)
+end
+
+local function syncCatapult(model: Model, profile: any, ownerId: number)
+	local sig = catapultSignature(profile)
+	local existing = model:FindFirstChild("Catapult")
+	if existing and existing:GetAttribute("Sig") == sig then
+		return
+	end
+	if existing then
+		existing:Destroy()
+	end
+	local cat = Catapults.ById[profile.catapults.equipped] or Catapults.ById[Catapults.Default]
+	local c = CatapultModels.build(cat.id, profile.cosmetics.equipped.catapultSkin)
+	c:SetAttribute("Sig", sig)
+	c:SetAttribute("Owner", ownerId)
+	local size = Grid.islandSize(profile.island.expansion)
+	local x, y, z = Layout.catapultPosition(worldOf(profile).index, model:GetAttribute("Plot") :: number, size)
+	c:PivotTo(CFrame.new(x, y, z))
+	local root = c.PrimaryPart :: BasePart
+	local anchor = Util.part(c, {
+		name = "PromptAnchor",
+		size = Vector3.new(1, 1, 1),
+		cf = CFrame.new(x, y + 3, z - 4),
+		transparency = 1,
+		shadow = false,
+	})
+	prompt(anchor, "Throw", "Werfen", cat.name, { Owner = ownerId }).MaxActivationDistance = 18
+	local levels = profile.catapults.levels[cat.id] or {}
+	local total = 0
+	for _, v in pairs(levels) do
+		total += v
+	end
+	local gui = labelGui(root, Vector3.new(0, 16, 0), 2, 120)
+	setLine(gui, 1, "🏹 " .. cat.name, Color3.fromRGB(255, 230, 150))
+	setLine(gui, 2, string.format("Upgrades: %d", total))
+	c.Parent = model
+end
+
+------------------------------------------------------------------------------------------
+-- Aufbau
+------------------------------------------------------------------------------------------
+function IslandBuilder.build(plot: number, worldIndex: number, profile: any, player: Player): Model
+	local world = Worlds.List[worldIndex] or Worlds.List[1]
+	local cx, cy, cz = Layout.plotCenter(worldIndex, plot)
+	local size = Grid.islandSize(profile.island.expansion)
+	local rim = Layout.IslandRim
+	local total = size + rim * 2
+	local model = Instance.new("Model")
+	model.Name = "Island_" .. plot
+	model:SetAttribute("Plot", plot)
+	model:SetAttribute("World", world.id)
+	model:SetAttribute("OwnerUserId", player.UserId)
+	model:SetAttribute("OwnerName", player.DisplayName)
+	model:SetAttribute("Expansion", profile.island.expansion)
+	model:SetAttribute("CX", cx)
+	model:SetAttribute("CY", cy)
+	model:SetAttribute("CZ", cz)
+	model:SetAttribute("Size", size)
+
+	local base = Instance.new("Folder")
+	base.Name = "Base"
+	base.Parent = model
+	local groundColor = Util.color(world.groundColor)
+	local topColor = Util.color(world.groundTopColor)
+	local groundMat = Util.material(world.groundMaterial, Enum.Material.Sand)
+	local topMat = Util.material(world.groundTopMaterial, Enum.Material.Grass)
+	Util.part(base, {
+		name = "Beach",
+		size = Vector3.new(total + 10, 3, total + 10),
+		cf = CFrame.new(cx, -0.6, cz),
+		color = groundColor,
+		material = groundMat,
+		collide = true,
+	})
+	Util.part(base, {
+		name = "Ground",
+		size = Vector3.new(total, 10, total),
+		cf = CFrame.new(cx, cy - 5.5, cz),
+		color = groundColor:Lerp(Color3.new(0, 0, 0), 0.08),
+		material = groundMat,
+		collide = true,
+	})
+	Util.part(base, {
+		name = "Grass",
+		size = Vector3.new(total - 2, 1, total - 2),
+		cf = CFrame.new(cx, cy - 0.5, cz),
+		color = topColor,
+		material = topMat,
+		collide = true,
+	})
+	local area = Util.part(base, {
+		name = "BuildArea",
+		size = Vector3.new(size, 0.1, size),
+		cf = CFrame.new(cx, cy + 0.03, cz),
+		color = topColor:Lerp(Color3.new(1, 1, 1), 0.18),
+		material = topMat,
+		shadow = false,
+	})
+	area.CanQuery = true
+
+	-- Katapult-Plattform und Steg dorthin
+	local deckZ = cz + size / 2 + Layout.CatapultGap
+	local deckColor = Color3.fromRGB(160, 115, 70)
+	Util.part(base, {
+		name = "Deck",
+		size = Vector3.new(Layout.DeckSize, 1.2, Layout.DeckSize),
+		cf = CFrame.new(cx, cy - 0.6, deckZ),
+		color = deckColor,
+		material = Enum.Material.WoodPlanks,
+		collide = true,
+	})
+	for _, sx in ipairs({ -1, 1 }) do
+		for _, sz in ipairs({ -1, 1 }) do
+			Util.part(base, {
+				name = "Pillar",
+				shape = "cylinder",
+				size = Vector3.new(cy + 4, 1.4, 1.4),
+				cf = CFrame.new(
+					cx + sx * (Layout.DeckSize / 2 - 1),
+					(cy - 4) / 2,
+					deckZ + sz * (Layout.DeckSize / 2 - 1)
+				) * Util.vcyl(),
+				color = deckColor:Lerp(Color3.new(0, 0, 0), 0.3),
+				material = Enum.Material.Wood,
+			})
+		end
+		Util.part(base, {
+			name = "Rail",
+			size = Vector3.new(0.4, 1.2, Layout.DeckSize - 2),
+			cf = CFrame.new(cx + sx * (Layout.DeckSize / 2 - 0.3), cy + 0.6, deckZ),
+			color = deckColor,
+			material = Enum.Material.Wood,
+			collide = true,
+		})
+	end
+
+	-- Sammelfeld (hinten links) und Inselschild (hinten rechts)
+	local backZ = cz - size / 2 - rim / 2
+	local collector = Util.part(base, {
+		name = "Collector",
+		shape = "cylinder",
+		size = Vector3.new(0.5, 6, 6),
+		cf = CFrame.new(cx - size / 2 + 6, cy + 0.25, backZ) * Util.vcyl(),
+		color = Color3.fromRGB(255, 205, 60),
+		material = Enum.Material.Neon,
+	})
+	collector.CanTouch = true
+	Util.particles(collector, "sparkle", Color3.fromRGB(255, 215, 80), 0.8)
+	local cGui = labelGui(collector, Vector3.new(0, 4, 0), 2, 80)
+	setLine(cGui, 1, "💰 0", Color3.fromRGB(255, 225, 90))
+	setLine(cGui, 2, "Betreten zum Einsammeln")
+
+	Util.part(base, {
+		name = "SignPost",
+		size = Vector3.new(0.6, 6, 0.6),
+		cf = CFrame.new(cx + size / 2 - 8, cy + 3, backZ),
+		color = Color3.fromRGB(120, 85, 50),
+		material = Enum.Material.Wood,
+	})
+	local board = Util.part(base, {
+		name = "SignBoard",
+		size = Vector3.new(9, 3.4, 0.5),
+		cf = CFrame.new(cx + size / 2 - 8, cy + 6.5, backZ),
+		color = Color3.fromRGB(170, 120, 70),
+		material = Enum.Material.WoodPlanks,
+		collide = true,
+	})
+	local sGui = labelGui(board, Vector3.new(0, 3.6, 0), 3, 160)
+	sGui.Name = "IslandSign"
+	setLine(sGui, 1, "🏝️ Insel von " .. player.DisplayName, Color3.fromRGB(255, 255, 255))
+	setLine(sGui, 2, "")
+	setLine(sGui, 3, "")
+
+	local items = Instance.new("Folder")
+	items.Name = "Items"
+	items.Parent = model
+
+	syncCatapult(model, profile, player.UserId)
+	syncItems(model, profile, player.UserId)
+	IslandBuilder.updateLabels(model, profile, nil)
+	return model
+end
+
+-- Gibt false zurück, wenn ein vollständiger Neuaufbau nötig ist
+function IslandBuilder.sync(model: Model, profile: any, player: Player): boolean
+	if
+		model:GetAttribute("Expansion") ~= profile.island.expansion
+		or model:GetAttribute("World") ~= worldOf(profile).id
+	then
+		return false
+	end
+	syncCatapult(model, profile, player.UserId)
+	syncItems(model, profile, player.UserId)
+	return true
+end
+
+-- Laufende Anzeigen (Sammelfeld, Schild, Labor, Stationseinkommen)
+function IslandBuilder.updateLabels(model: Model, profile: any, ctx: any?)
+	local base = model:FindFirstChild("Base")
+	if not base then
+		return
+	end
+	local sctx = Stats.context(ctx and ctx.passes or {}, ctx and ctx.now or os.time(), ctx and ctx.eventBonus or 0)
+	local mult = Stats.incomeMultiplier(profile, sctx)
+	local collector = base:FindFirstChild("Collector")
+	if collector then
+		setLine(collector:FindFirstChild("Label"), 1, "💰 " .. Format.number(math.floor(profile.island.pending)))
+	end
+	local board = base:FindFirstChild("SignBoard")
+	if board then
+		local gui = board:FindFirstChild("IslandSign")
+		setLine(
+			gui,
+			2,
+			string.format(
+				"❤️ %s   ✨ Charme %s",
+				Format.number(profile.island.likes),
+				Format.number(Stats.charm(profile))
+			)
+		)
+		setLine(
+			gui,
+			3,
+			string.format("Einkommen: %s/s", Format.number(Stats.rawIncome(profile) * mult)),
+			Color3.fromRGB(255, 225, 90)
+		)
+	end
+	local items = model:FindFirstChild("Items")
+	if not items then
+		return
+	end
+	local occupants = Stats.stationOccupants(profile)
+	for _, child in ipairs(items:GetChildren()) do
+		local item = profile.island.items[child.Name]
+		if item and item.kind == "building" then
+			local sign = child:FindFirstChild("Sign")
+			local gui = sign and sign:FindFirstChild("Label")
+			if item.id == "station" then
+				local uid = occupants[child.Name]
+				local pet = uid and profile.pets[uid]
+				local a = pet and Animals.ById[pet.id]
+				if pet and a then
+					local income = Formulas.petIncome(a.income, pet.evo or 0, item.level or 1) * mult
+					setLine(gui, 2, "+" .. Format.number(income) .. "/s", Color3.fromRGB(255, 225, 90))
+				end
+			elseif item.id == "lab" then
+				local level = item.level or 1
+				local stored = profile.island.lab.stored
+				local cap = Formulas.labCapacity(level)
+				local text: string
+				if stored >= cap then
+					text = string.format("🥚 %d/%d – voll!", stored, cap)
+				else
+					local remaining = math.max(0, Formulas.labInterval(level) - (os.time() - profile.island.lab.last))
+					text = string.format("🥚 %d/%d – nächstes in %s", stored, cap, Format.time(remaining))
+				end
+				setLine(gui, 2, text, Color3.fromRGB(180, 255, 200))
+			end
+		end
+	end
+end
+
+return IslandBuilder

@@ -248,7 +248,12 @@ function PetActions.fillStations(profile: any, ctx: Actions.Ctx): (boolean, stri
 	return true, nil, { placed = placed }
 end
 
-function PetActions.setAutoDelete(profile: any, ctx: Actions.Ctx, rarityId: string, enabled: boolean): (boolean, string?)
+function PetActions.setAutoDelete(
+	profile: any,
+	ctx: Actions.Ctx,
+	rarityId: string,
+	enabled: boolean
+): (boolean, string?)
 	local r = Rarities.ById[rarityId]
 	if not r then
 		return false, "Unbekannte Seltenheit"

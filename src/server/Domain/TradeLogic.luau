@@ -43,7 +43,13 @@ function TradeLogic.validateOffer(profile: any, offer: Offer): (boolean, string?
 		end
 	end
 	local gems = offer.gems
-	if type(gems) ~= "number" or gems ~= gems or gems < 0 or gems ~= math.floor(gems) or gems > GameConfig.Trade.MaxGems then
+	if
+		type(gems) ~= "number"
+		or gems ~= gems
+		or gems < 0
+		or gems ~= math.floor(gems)
+		or gems > GameConfig.Trade.MaxGems
+	then
 		return false, "Ungültige Gem-Anzahl"
 	end
 	if profile.gems < gems then
@@ -53,7 +59,14 @@ function TradeLogic.validateOffer(profile: any, offer: Offer): (boolean, string?
 end
 
 -- Führt den Handel aus. ctxA/ctxB enthalten die Gamepässe (für Inventarplätze).
-function TradeLogic.execute(profileA: any, ctxA: Actions.Ctx, offerA: Offer, profileB: any, ctxB: Actions.Ctx, offerB: Offer): (boolean, string?, any)
+function TradeLogic.execute(
+	profileA: any,
+	ctxA: Actions.Ctx,
+	offerA: Offer,
+	profileB: any,
+	ctxB: Actions.Ctx,
+	offerB: Offer
+): (boolean, string?, any)
 	if profileA == profileB then
 		return false, "Handel mit sich selbst ist nicht möglich", nil
 	end
@@ -106,7 +119,15 @@ function TradeLogic.execute(profileA: any, ctxA: Actions.Ctx, offerA: Offer, pro
 	profileA.stats.trades += 1
 	profileB.stats.trades += 1
 
-	local function log(profile: any, partner: string, gave: { any }, got: { any }, gemsOut: number, gemsIn: number, now: number)
+	local function log(
+		profile: any,
+		partner: string,
+		gave: { any },
+		got: { any },
+		gemsOut: number,
+		gemsIn: number,
+		now: number
+	)
 		local function names(list)
 			local out = {}
 			for _, p in ipairs(list) do
@@ -114,7 +135,11 @@ function TradeLogic.execute(profileA: any, ctxA: Actions.Ctx, offerA: Offer, pro
 			end
 			return out
 		end
-		table.insert(profile.tradeLog, 1, { t = now, partner = partner, gave = names(gave), got = names(got), gemsOut = gemsOut, gemsIn = gemsIn })
+		table.insert(
+			profile.tradeLog,
+			1,
+			{ t = now, partner = partner, gave = names(gave), got = names(got), gemsOut = gemsOut, gemsIn = gemsIn }
+		)
 		while #profile.tradeLog > 20 do
 			table.remove(profile.tradeLog)
 		end

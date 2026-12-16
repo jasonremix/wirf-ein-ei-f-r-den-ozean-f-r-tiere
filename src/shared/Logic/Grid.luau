@@ -29,7 +29,14 @@ local function overlaps(ax: number, az: number, as: number, bx: number, bz: numb
 end
 
 -- Prüft, ob ein Objekt an (x, z) platziert werden darf. ignoreId: beim Verschieben das Objekt selbst.
-function Grid.canPlace(island: any, kind: string, id: string, x: number, z: number, ignoreId: string?): (boolean, string?)
+function Grid.canPlace(
+	island: any,
+	kind: string,
+	id: string,
+	x: number,
+	z: number,
+	ignoreId: string?
+): (boolean, string?)
 	local size = Grid.itemSize(kind, id)
 	if not size then
 		return false, "Unbekanntes Objekt"

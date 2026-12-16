@@ -40,10 +40,14 @@ describe("Konfiguration", function()
 		for _, w in ipairs(Worlds.List) do
 			local animals, cats = 0, 0
 			for _, a in ipairs(Animals.List) do
-				if a.world == w.id then animals += 1 end
+				if a.world == w.id then
+					animals += 1
+				end
 			end
 			for _, c in ipairs(Catapults.List) do
-				if c.world == w.id then cats += 1 end
+				if c.world == w.id then
+					cats += 1
+				end
 			end
 			expect(animals >= 8).toBeTruthy()
 			expect(#Eggs.ByWorld[w.id] >= 3).toBeTruthy()
@@ -53,10 +57,14 @@ describe("Konfiguration", function()
 	it("jedes Welt-Tier ist aus mindestens einem Ei erhältlich", function()
 		local reachable = {}
 		for _, e in ipairs(Eggs.List) do
-			for _, p in ipairs(e.pool) do reachable[p.animal] = true end
+			for _, p in ipairs(e.pool) do
+				reachable[p.animal] = true
+			end
 		end
 		for _, a in ipairs(Animals.List) do
-			if not reachable[a.id] then error("Tier nicht erhältlich: " .. a.id) end
+			if not reachable[a.id] then
+				error("Tier nicht erhältlich: " .. a.id)
+			end
 		end
 	end)
 	it("Event-Eier verweisen auf existierende Events", function()
@@ -67,7 +75,9 @@ describe("Konfiguration", function()
 		end
 		for _, ev in ipairs(Events.List) do
 			expect(Eggs.ById[ev.egg] ~= nil).toBeTruthy()
-			if ev.cosmetic then expect(Cosmetics.ById[ev.cosmetic] ~= nil).toBeTruthy() end
+			if ev.cosmetic then
+				expect(Cosmetics.ById[ev.cosmetic] ~= nil).toBeTruthy()
+			end
 		end
 	end)
 	it("Katapulte werden stärker und teurer", function()

@@ -92,7 +92,11 @@ local function loadRaw(player: Player): (boolean, any)
 			store:UpdateAsync(key, function(old)
 				old = old or {}
 				local lock = old.lock
-				if lock and lock.job ~= game.JobId and os.time() - (tonumber(lock.t) or 0) < GameConfig.SessionLockTimeout then
+				if
+					lock
+					and lock.job ~= game.JobId
+					and os.time() - (tonumber(lock.t) or 0) < GameConfig.SessionLockTimeout
+				then
 					outcome = "locked"
 					if old.force ~= game.JobId then
 						old.force = game.JobId -- Freigabe beim anderen Server anfordern
@@ -111,7 +115,14 @@ local function loadRaw(player: Player): (boolean, any)
 			return true, loaded
 		end
 		if not ok then
-			warn(string.format("[DataService] Laden fehlgeschlagen (%s, Versuch %d): %s", player.Name, attempt, tostring(err)))
+			warn(
+				string.format(
+					"[DataService] Laden fehlgeschlagen (%s, Versuch %d): %s",
+					player.Name,
+					attempt,
+					tostring(err)
+				)
+			)
 		end
 		task.wait(math.min(10, GameConfig.LoadRetryDelay * attempt))
 	end
@@ -222,7 +233,14 @@ function DataService.save(player: Player, release: boolean): boolean
 			success = true
 			break
 		end
-		warn(string.format("[DataService] Speichern fehlgeschlagen (%s, Versuch %d): %s", player.Name, attempt, tostring(err)))
+		warn(
+			string.format(
+				"[DataService] Speichern fehlgeschlagen (%s, Versuch %d): %s",
+				player.Name,
+				attempt,
+				tostring(err)
+			)
+		)
 		task.wait(attempt * 1.5)
 	end
 	profile.saving = false
@@ -313,7 +331,14 @@ end
 local PRIVATE_KEYS = { receipts = true, likesGiven = true, visitsGiven = true }
 
 local function petSignature(pet: any): string
-	return string.format("%s|%d|%s|%s|%s", pet.id, pet.evo or 0, tostring(pet.locked), tostring(pet.equipped), tostring(pet.station))
+	return string.format(
+		"%s|%d|%s|%s|%s",
+		pet.id,
+		pet.evo or 0,
+		tostring(pet.locked),
+		tostring(pet.equipped),
+		tostring(pet.station)
+	)
 end
 
 function DataService.fullSync(player: Player)
@@ -395,7 +420,11 @@ function DataService.Init(registry: any)
 			return store:GetAsync("__probe")
 		end)
 		if not probeOk then
-			warn("[DataService] DataStore nicht erreichbar (" .. tostring(probeErr) .. "). Nutze temporären Speicher – Fortschritt wird NICHT dauerhaft gespeichert. In Studio: Spieleinstellungen > Sicherheit > 'Studio-Zugriff auf API-Dienste' aktivieren.")
+			warn(
+				"[DataService] DataStore nicht erreichbar ("
+					.. tostring(probeErr)
+					.. "). Nutze temporären Speicher – Fortschritt wird NICHT dauerhaft gespeichert. In Studio: Spieleinstellungen > Sicherheit > 'Studio-Zugriff auf API-Dienste' aktivieren."
+			)
 			store = MockStore.new()
 			usingMock = true
 		end

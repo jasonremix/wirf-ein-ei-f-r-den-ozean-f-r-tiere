@@ -109,7 +109,44 @@ function WorldService.Init(registry: any)
 	end)
 end
 
+-- VIP-Lounge: nur mit VIP-Pass
+local function enterVip(player: Player): (boolean, string?)
+	if not Reg.MonetizationService.has(player, "vip") then
+		Reg.Network.push(player, "OpenPanel", { panel = "shop", focus = "vip" })
+		return false, "Die Lounge ist nur für VIPs"
+	end
+	local profile = Reg.DataService.get(player)
+	local zone = zones[(Worlds.ById[profile.worlds.current] or Worlds.List[1]).index]
+	if not zone then
+		return false, "Lounge nicht gefunden"
+	end
+	for _, d in ipairs(zone.model:GetDescendants()) do
+		if d:IsA("BasePart") and d:GetAttribute("VipTarget") then
+			Reg.SecurityService.teleport(player, d.CFrame)
+			return true, nil
+		end
+	end
+	return false, "Lounge nicht gefunden"
+end
+
+-- Wer ins Wasser fällt, wird zurück auf die eigene Insel gebracht
+local function rescueLoop()
+	while true do
+		task.wait(1)
+		for _, player in ipairs(Players:GetPlayers()) do
+			local char = player.Character
+			local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+			if root and root.Position.Y < -6 then
+				Reg.IslandService.spawnAtHome(player)
+				Reg.Network.push(player, "Splash", {})
+			end
+		end
+	end
+end
+
 function WorldService.Start()
+	Reg.Network.handle("EnterVip", { args = {}, rate = 1 }, enterVip)
+	task.spawn(rescueLoop)
 	for _, zone in pairs(zones) do
 		for worldId, pad in pairs(zone.portals) do
 			pad.Touched:Connect(function(hit)

@@ -23,7 +23,11 @@ local function inTrade(player: Player): boolean
 end
 
 -- Führt eine Domänenaktion aus und aktualisiert danach Darstellung (Begleiter, Insel)
-local function run(player: Player, fn: (any, any) -> (boolean, string?, any), opts: { appearance: boolean?, island: boolean? }?): (boolean, string?, any)
+local function run(
+	player: Player,
+	fn: (any, any) -> (boolean, string?, any),
+	opts: { appearance: boolean?, island: boolean? }?
+): (boolean, string?, any)
 	local profile = Reg.DataService.get(player)
 	local ok, err, data = fn(profile, Reg.DataService.ctx(player))
 	if ok and opts then
@@ -96,7 +100,11 @@ function InventoryService.Start()
 			if pet and data.evo >= 3 then
 				local a = Animals.ById[pet.id]
 				Reg.Network.pushAll("Announce", {
-					text = string.format("%s hat %s zur Regenbogen-Stufe entwickelt! 🌈", player.DisplayName, a and a.name or "ein Tier"),
+					text = string.format(
+						"%s hat %s zur Regenbogen-Stufe entwickelt! 🌈",
+						player.DisplayName,
+						a and a.name or "ein Tier"
+					),
 					color = "#FF7AF5",
 				})
 			end

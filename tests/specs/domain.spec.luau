@@ -23,7 +23,9 @@ local function makeCtx(opts)
 		eventBonus = opts.eventBonus or 0,
 		activeEvent = opts.activeEvent,
 		rng = RNG.new(opts.seed or 1),
-		dirty = function(k) dirty[k] = true end,
+		dirty = function(k)
+			dirty[k] = true
+		end,
 		dirtyKeys = dirty,
 		userId = opts.userId or 1,
 	}
@@ -50,22 +52,50 @@ describe("Wurf", function()
 	end)
 	it("Weite hängt von Kraft und Winkel ab", function()
 		local p1, p2 = DataSchema.default(), DataSchema.default()
-		local _, _, weak = ThrowActions.perform(p1, makeCtx({ seed = 5 }), { angle = 40, power = 0.4, eggId = "egg_strand", wind = 0, worldId = "tropical" })
-		local _, _, strong = ThrowActions.perform(p2, makeCtx({ seed = 5 }), { angle = 40, power = 1, eggId = "egg_strand", wind = 0, worldId = "tropical" })
+		local _, _, weak = ThrowActions.perform(
+			p1,
+			makeCtx({ seed = 5 }),
+			{ angle = 40, power = 0.4, eggId = "egg_strand", wind = 0, worldId = "tropical" }
+		)
+		local _, _, strong = ThrowActions.perform(
+			p2,
+			makeCtx({ seed = 5 }),
+			{ angle = 40, power = 1, eggId = "egg_strand", wind = 0, worldId = "tropical" }
+		)
 		expect(strong.distance).toBeGreaterThan(weak.distance * 2)
 	end)
 	it("Client kann Kraft und Winkel nicht überschreiten", function()
 		local p = DataSchema.default()
-		local _, _, r = ThrowActions.perform(p, makeCtx(), { angle = 9999, power = 50, eggId = "egg_strand", wind = 99, worldId = "tropical" })
+		local _, _, r = ThrowActions.perform(
+			p,
+			makeCtx(),
+			{ angle = 9999, power = 50, eggId = "egg_strand", wind = 99, worldId = "tropical" }
+		)
 		expect(r.params.angle).toBe(GameConfig.Throw.MaxAngle)
 		expect(r.params.wind).toBe(GameConfig.Throw.MaxWind)
 		expect(r.params.speed).toBeAtMost(24 * 1.031)
 	end)
 	it("lehnt ungültige Eingaben ab", function()
 		local p = DataSchema.default()
-		expect((ThrowActions.perform(p, makeCtx(), { angle = 0 / 0, power = 1, eggId = "egg_strand", wind = 0, worldId = "tropical" }))).toBe(false)
+		expect(
+			(
+				ThrowActions.perform(
+					p,
+					makeCtx(),
+					{ angle = 0 / 0, power = 1, eggId = "egg_strand", wind = 0, worldId = "tropical" }
+				)
+			)
+		).toBe(false)
 		expect((ThrowActions.perform(p, makeCtx(), throwInput("egg_kokos")))).toBe(false) -- keine Kokos-Eier
-		expect((ThrowActions.perform(p, makeCtx(), { angle = 40, power = 1, eggId = "egg_strand", wind = 0, worldId = "galaxy" }))).toBe(false)
+		expect(
+			(
+				ThrowActions.perform(
+					p,
+					makeCtx(),
+					{ angle = 40, power = 1, eggId = "egg_strand", wind = 0, worldId = "galaxy" }
+				)
+			)
+		).toBe(false)
 		expect(p.stats.throws).toBe(0)
 	end)
 	it("verbraucht gekaufte Eier und fällt auf das Gratis-Ei zurück", function()
@@ -129,7 +159,9 @@ describe("Schlüpfen", function()
 		local base = EggActions.chances(egg, 1)
 		local lucky = EggActions.chances(egg, 3)
 		local sum = 0
-		for _, v in pairs(lucky) do sum += v end
+		for _, v in pairs(lucky) do
+			sum += v
+		end
 		expect(sum).toBeNear(100, 1e-6)
 		expect(lucky.trop_goldwal).toBeGreaterThan(base.trop_goldwal * 5)
 		expect(lucky.trop_manta).toBeGreaterThan(base.trop_manta)
@@ -175,8 +207,12 @@ describe("Tiere", function()
 	it("Ausrüsten respektiert das Limit", function()
 		local p, ctx = DataSchema.default(), makeCtx()
 		local uids = {}
-		for i = 1, 5 do uids[i] = PetActions.give(p, ctx, "trop_krabbe") end
-		for i = 1, 3 do expect((PetActions.equip(p, ctx, uids[i]))).toBe(true) end
+		for i = 1, 5 do
+			uids[i] = PetActions.give(p, ctx, "trop_krabbe")
+		end
+		for i = 1, 3 do
+			expect((PetActions.equip(p, ctx, uids[i]))).toBe(true)
+		end
 		expect((PetActions.equip(p, ctx, uids[4]))).toBe(false)
 		local ctxPass = makeCtx({ passes = { extraEquip = true } })
 		expect((PetActions.equip(p, ctxPass, uids[4]))).toBe(true)
@@ -194,7 +230,9 @@ describe("Tiere", function()
 	it("Evolution braucht 5 gleiche Tiere und verbraucht 4", function()
 		local p, ctx = DataSchema.default(), makeCtx()
 		local first = PetActions.give(p, ctx, "trop_krabbe")
-		for _ = 1, 3 do PetActions.give(p, ctx, "trop_krabbe") end
+		for _ = 1, 3 do
+			PetActions.give(p, ctx, "trop_krabbe")
+		end
 		expect((PetActions.evolve(p, ctx, first))).toBe(false)
 		PetActions.give(p, ctx, "trop_krabbe")
 		local ok, _, r = PetActions.evolve(p, ctx, first)
@@ -207,7 +245,9 @@ describe("Tiere", function()
 		local p, ctx = DataSchema.default(), makeCtx()
 		local first = PetActions.give(p, ctx, "trop_krabbe")
 		local others = {}
-		for i = 1, 4 do others[i] = PetActions.give(p, ctx, "trop_krabbe") end
+		for i = 1, 4 do
+			others[i] = PetActions.give(p, ctx, "trop_krabbe")
+		end
 		PetActions.setLocked(p, ctx, others[1], true)
 		expect((PetActions.evolve(p, ctx, first))).toBe(false)
 		expect((PetActions.delete(p, ctx, { others[1] }))).toBe(false)
@@ -248,7 +288,9 @@ describe("Insel", function()
 	it("Stationen kaufen bis zum Limit der Erweiterung", function()
 		local p, ctx = DataSchema.default(), makeCtx()
 		p.coins = 1e9
-		for _ = 1, 3 do expect((IslandActions.buyBuilding(p, ctx, "station"))).toBe(true) end
+		for _ = 1, 3 do
+			expect((IslandActions.buyBuilding(p, ctx, "station"))).toBe(true)
+		end
 		expect((IslandActions.buyBuilding(p, ctx, "station"))).toBe(false)
 		expect((IslandActions.expand(p, ctx))).toBe(true)
 		expect((IslandActions.buyBuilding(p, ctx, "station"))).toBe(true)
@@ -288,7 +330,9 @@ describe("Insel", function()
 		IslandActions.upgrade(p, ctx, r.itemId)
 		expect(item.level).toBe(2)
 		expect(IslandActions.upgradeCost(p, item)).toBeGreaterThan(c1)
-		for _ = 1, 20 do IslandActions.upgrade(p, ctx, r.itemId) end
+		for _ = 1, 20 do
+			IslandActions.upgrade(p, ctx, r.itemId)
+		end
 		expect(item.level).toBe(15)
 	end)
 	it("Dekorationen kaufen, platzieren, verschieben, entfernen", function()
@@ -353,7 +397,9 @@ describe("Wirtschaft", function()
 		local p, ctx = DataSchema.default(), makeCtx()
 		p.coins = 1e15
 		local speed0 = Stats.launchSpeed(p, Stats.context({}, 0, 0))
-		for _ = 1, 30 do EconomyActions.buyUpgrade(p, ctx, "power") end
+		for _ = 1, 30 do
+			EconomyActions.buyUpgrade(p, ctx, "power")
+		end
 		expect(p.catapults.levels.cat_holz.power).toBe(25)
 		expect(Stats.launchSpeed(p, Stats.context({}, 0, 0))).toBeNear(speed0 * 2.5, 1e-9)
 	end)
@@ -532,7 +578,9 @@ describe("Handel", function()
 	end)
 	it("prüft Inventarplätze", function()
 		local a, b, ca, cb, pa = setup()
-		for _ = 1, GameConfig.Pets.BaseSlots - 1 do PetActions.give(b, cb, "trop_krabbe") end
+		for _ = 1, GameConfig.Pets.BaseSlots - 1 do
+			PetActions.give(b, cb, "trop_krabbe")
+		end
 		expect((TradeLogic.execute(a, ca, { pets = { pa }, gems = 0 }, b, cb, TradeLogic.emptyOffer()))).toBe(false)
 		expect(a.pets[pa] ~= nil).toBeTruthy()
 	end)

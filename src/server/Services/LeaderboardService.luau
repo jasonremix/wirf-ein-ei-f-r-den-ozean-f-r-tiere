@@ -144,7 +144,10 @@ local function refreshFromStores()
 				for rank, entry in ipairs((pages :: DataStorePages):GetCurrentPage()) do
 					local userId = tonumber(entry.key)
 					if userId then
-						table.insert(list, { rank = rank, userId = userId, name = nameFor(userId), value = decode(board, entry.value) })
+						table.insert(
+							list,
+							{ rank = rank, userId = userId, name = nameFor(userId), value = decode(board, entry.value) }
+						)
 					end
 				end
 				current[board.id] = list
@@ -161,7 +164,10 @@ local function refreshLocal()
 		for _, player in ipairs(Players:GetPlayers()) do
 			local profile = Reg.DataService.get(player)
 			if profile then
-				table.insert(list, { userId = player.UserId, name = player.DisplayName, value = decode(board, board.value(profile)) })
+				table.insert(
+					list,
+					{ userId = player.UserId, name = player.DisplayName, value = decode(board, board.value(profile)) }
+				)
 			end
 		end
 		table.sort(list, function(a, b)
@@ -177,7 +183,13 @@ end
 function LeaderboardService.snapshot(): any
 	local out = {}
 	for _, board in ipairs(BOARDS) do
-		table.insert(out, { id = board.id, title = board.title, icon = board.icon, format = board.format, entries = current[board.id] or {} })
+		table.insert(out, {
+			id = board.id,
+			title = board.title,
+			icon = board.icon,
+			format = board.format,
+			entries = current[board.id] or {},
+		})
 	end
 	return out
 end

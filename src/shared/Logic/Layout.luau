@@ -19,6 +19,8 @@ Layout.OceanMinZ = -420
 Layout.OceanMaxZ = 2700
 Layout.OceanHalfWidth = 900
 Layout.CatapultGap = 12 -- Abstand Inselrand -> Katapultmitte
+Layout.IslandRim = 8 -- begehbarer Rand um das Baufeld (Spawn, Schild, Sammelfeld)
+Layout.DeckSize = 20 -- Katapult-Plattform
 Layout.CatapultHeight = 6 -- Abwurfhöhe über der Insel (Studs)
 Layout.MetersPerStudHeight = 0.28
 
@@ -48,17 +50,17 @@ function Layout.catapultPosition(worldIndex: number, plot: number, islandSize: n
 	return x, y, z + islandSize / 2 + Layout.CatapultGap
 end
 
--- Spawnpunkt des Besitzers / der Besucher (hinterer Inselrand)
+-- Spawnpunkt des Besitzers / der Besucher (hinterer Inselrand, außerhalb des Baufelds)
 function Layout.islandSpawn(worldIndex: number, plot: number, islandSize: number): (number, number, number)
 	local x, y, z = Layout.plotCenter(worldIndex, plot)
-	return x, y + 4, z - islandSize / 2 + 6
+	return x, y + 4, z - islandSize / 2 - Layout.IslandRim / 2
 end
 
 -- Begrenzung einer Insel für Zutrittskontrolle (inkl. Katapultplattform)
 function Layout.islandBounds(worldIndex: number, plot: number, islandSize: number): (number, number, number, number)
 	local x, _, z = Layout.plotCenter(worldIndex, plot)
-	local half = islandSize / 2
-	return x - half - 4, x + half + 4, z - half - 4, z + half + Layout.CatapultGap + 12
+	local half = islandSize / 2 + Layout.IslandRim
+	return x - half - 2, x + half + 2, z - half - 2, z + islandSize / 2 + Layout.CatapultGap + Layout.DeckSize / 2 + 2
 end
 
 return Layout

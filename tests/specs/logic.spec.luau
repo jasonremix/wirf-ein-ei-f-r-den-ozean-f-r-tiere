@@ -69,7 +69,9 @@ describe("Formeln", function()
 		end
 	end)
 	it("Kosten steigen mit der Stufe", function()
-		expect(Formulas.upgradeCost("cat_holz", "power", 1)).toBeGreaterThan(Formulas.upgradeCost("cat_holz", "power", 0))
+		expect(Formulas.upgradeCost("cat_holz", "power", 1)).toBeGreaterThan(
+			Formulas.upgradeCost("cat_holz", "power", 0)
+		)
 		expect(Formulas.stationPrice(3)).toBeGreaterThan(Formulas.stationPrice(2))
 		expect(Formulas.rebirthCost(2)).toBeGreaterThan(Formulas.rebirthCost(1))
 		expect(Formulas.xpForLevel(10)).toBeGreaterThan(Formulas.xpForLevel(9))
@@ -183,7 +185,12 @@ describe("Datenschema", function()
 		expect(d.catapults.owned[d.catapults.equipped]).toBe(true)
 	end)
 	it("migriert v1-Daten", function()
-		local old = { version = 1, coins = 500, catapult = { upgrades = { power = 4 } }, island = { permissions = { mode = "friends" }, items = {} } }
+		local old = {
+			version = 1,
+			coins = 500,
+			catapult = { upgrades = { power = 4 } },
+			island = { permissions = { mode = "friends" }, items = {} },
+		}
 		local d = DataSchema.prepare(old)
 		expect(d.version).toBe(DataSchema.Version)
 		expect(d.coins).toBe(500)

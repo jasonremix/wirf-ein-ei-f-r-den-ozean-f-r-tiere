@@ -159,7 +159,11 @@ function EconomyService.Start()
 	N.handle("ClaimOffline", { args = { "boolean" }, rate = 1 }, function(player, double)
 		local ok, err, data = EconomyActions.claimOffline(D.get(player), D.ctx(player), double)
 		if ok then
-			Reg.Network.toast(player, "💤 Offline-Einnahmen: +" .. Format.number(data.amount) .. " Münzen", "success")
+			Reg.Network.toast(
+				player,
+				"💤 Offline-Einnahmen: +" .. Format.number(data.amount) .. " Münzen",
+				"success"
+			)
 		end
 		return ok, err, data
 	end)

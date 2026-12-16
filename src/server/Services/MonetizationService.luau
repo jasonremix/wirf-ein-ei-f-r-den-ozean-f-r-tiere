@@ -63,7 +63,11 @@ local function grantProduct(player: Player, product: any): boolean
 	local Actions = require(script.Parent.Parent.Domain.Actions)
 	if product.gems then
 		Actions.addGems(profile, ctx, product.gems)
-		Reg.Network.toast(player, string.format("💎 +%d Gems – danke für deine Unterstützung!", product.gems), "success")
+		Reg.Network.toast(
+			player,
+			string.format("💎 +%d Gems – danke für deine Unterstützung!", product.gems),
+			"success"
+		)
 	elseif product.coinSeconds then
 		local perSecond = Stats.incomePerSecond(profile, Actions.stats(ctx))
 		local throwValue = (profile.stats.bestDistance or 0) * 10
@@ -126,23 +130,25 @@ function MonetizationService.Init(registry: any)
 	Reg = registry
 	MarketplaceService.ProcessReceipt = processReceipt
 
-	MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player: Player, passId: number, purchased: boolean)
-		if not purchased then
-			return
-		end
-		local pass = Monetization.PassById[passId]
-		if pass then
-			owned[player] = owned[player] or {}
-			owned[player][pass.key] = true
-			pushPasses(player)
-			Reg.Network.toast(player, "🎉 Gamepass aktiviert: " .. pass.name, "success")
-			-- Werte, die von Pässen abhängen (Plätze, Ausrüstung), neu an den Client senden
-			Reg.DataService.markDirty(player, "pets")
-			if Reg.PlayerService then
-				Reg.PlayerService.refreshPlayer(player)
+	MarketplaceService.PromptGamePassPurchaseFinished:Connect(
+		function(player: Player, passId: number, purchased: boolean)
+			if not purchased then
+				return
+			end
+			local pass = Monetization.PassById[passId]
+			if pass then
+				owned[player] = owned[player] or {}
+				owned[player][pass.key] = true
+				pushPasses(player)
+				Reg.Network.toast(player, "🎉 Gamepass aktiviert: " .. pass.name, "success")
+				-- Werte, die von Pässen abhängen (Plätze, Ausrüstung), neu an den Client senden
+				Reg.DataService.markDirty(player, "pets")
+				if Reg.PlayerService then
+					Reg.PlayerService.refreshPlayer(player)
+				end
 			end
 		end
-	end)
+	)
 
 	Players.PlayerRemoving:Connect(function(player)
 		owned[player] = nil

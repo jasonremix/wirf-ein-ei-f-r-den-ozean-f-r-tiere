@@ -132,8 +132,10 @@ local function release(player: Player, angle: number, clientElapsed: number): (b
 	s.wind = newWind()
 
 	-- Darstellung: Weite in Studs (logarithmisch gestaucht) und Flugzeit für die Animation
-	local studs = Ballistics.visualDistance(result.distance, GameConfig.Throw.VisualScale, GameConfig.Throw.VisualDivisor)
-	local visualTime = Ballistics.visualTime(result.distance, GameConfig.Throw.VisualMinTime, GameConfig.Throw.VisualMaxTime)
+	local studs =
+		Ballistics.visualDistance(result.distance, GameConfig.Throw.VisualScale, GameConfig.Throw.VisualDivisor)
+	local visualTime =
+		Ballistics.visualTime(result.distance, GameConfig.Throw.VisualMinTime, GameConfig.Throw.VisualMaxTime)
 	local origin = Reg.IslandService.catapultPosition(player)
 	local payload = {
 		userId = player.UserId,
@@ -164,7 +166,13 @@ local function release(player: Player, angle: number, clientElapsed: number): (b
 	if rarity.announce then
 		task.delay(visualTime, function()
 			Reg.Network.pushAll("Announce", {
-				text = string.format("%s hat %s (%s) bei %s geschlüpft!", player.DisplayName, animal.name, rarity.name, Format.distance(result.distance)),
+				text = string.format(
+					"%s hat %s (%s) bei %s geschlüpft!",
+					player.DisplayName,
+					animal.name,
+					rarity.name,
+					Format.distance(result.distance)
+				),
 				color = rarity.color,
 				rarity = rarity.id,
 			})
@@ -192,9 +200,13 @@ function ThrowService.Start()
 	N.handle("ThrowBegin", { args = {}, rate = 3, burst = 4 }, function(player)
 		return begin(player)
 	end)
-	N.handle("ThrowRelease", { args = { "number", "number" }, rate = 3, burst = 4 }, function(player, angle, clientElapsed)
-		return release(player, angle, clientElapsed)
-	end)
+	N.handle(
+		"ThrowRelease",
+		{ args = { "number", "number" }, rate = 3, burst = 4 },
+		function(player, angle, clientElapsed)
+			return release(player, angle, clientElapsed)
+		end
+	)
 	N.handle("ThrowCancel", { args = {}, rate = 4 }, function(player)
 		cancel(player)
 		Reg.Network.pushOthers(player, "ThrowCancel", { userId = player.UserId })

@@ -85,7 +85,14 @@ function ThrowActions.perform(profile: any, ctx: Actions.Ctx, input: Input): (bo
 	local animalId = EggActions.roll(egg, luck, ctx.rng)
 	local animal = Animals.ById[animalId]
 	local rarity = Rarities.ById[animal.rarity]
-	local hatch = { animal = animalId, rarity = animal.rarity, uid = nil :: string?, autoDeleted = false, full = false, refund = 0 }
+	local hatch = {
+		animal = animalId,
+		rarity = animal.rarity,
+		uid = nil :: string?,
+		autoDeleted = false,
+		full = false,
+		refund = 0,
+	}
 	if profile.autoDelete[animal.rarity] then
 		hatch.autoDeleted = true
 		hatch.refund = math.floor(animal.income * 20)
@@ -153,22 +160,24 @@ function ThrowActions.perform(profile: any, ctx: Actions.Ctx, input: Input): (bo
 		ctx.dirty("selectedEgg")
 	end
 
-	return true, nil, {
-		params = params,
-		distance = distance,
-		flightTime = solved.flightTime,
-		coins = coins,
-		gems = gems + levelGems,
-		tokens = tokens,
-		xp = xp,
-		levelUps = levelUps,
-		record = isRecord,
-		previousBest = previousBest,
-		hatch = hatch,
-		luck = luck,
-		egg = egg.id,
-		world = world.id,
-	}
+	return true,
+		nil,
+		{
+			params = params,
+			distance = distance,
+			flightTime = solved.flightTime,
+			coins = coins,
+			gems = gems + levelGems,
+			tokens = tokens,
+			xp = xp,
+			levelUps = levelUps,
+			record = isRecord,
+			previousBest = previousBest,
+			hatch = hatch,
+			luck = luck,
+			egg = egg.id,
+			world = world.id,
+		}
 end
 
 return ThrowActions
