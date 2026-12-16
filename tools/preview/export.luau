@@ -229,10 +229,17 @@ elseif mode == "scene" then
 		end
 	end
 	local ox = Layout.zoneOrigin(index)
+	local look = require(Shared.Config.WorldLooks)[world.id]
+	local terrainColors = {}
+	if look and look.shallowMaterial then
+		terrainColors[look.shallowMaterial] = look.shallow
+	end
 	writeFile(
 		out,
 		jsonEncode({
 			world = world,
+			look = look,
+			terrainColors = terrainColors,
 			origin = ox,
 			island = {
 				cx = island:GetAttribute("CX"),

@@ -105,7 +105,7 @@ function merged(parts, base = null) {
 
 // ------------------------------------------------------------------ Umgebung
 function skyDome(top, bottom) {
-  const g = new THREE.SphereGeometry(8000, 32, 16);
+  const g = new THREE.SphereGeometry(7000, 32, 16);
   const mat = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
     uniforms: { top: { value: new THREE.Color(top) }, bottom: { value: new THREE.Color(bottom) } },
@@ -261,12 +261,13 @@ async function sheet(list) {
 }
 
 async function scene(data) {
-  const w = data.world, a = w.atmosphere, look = w.look || {};
+  const w = data.world, a = w.atmosphere, look = data.look || {};
   const scene = new THREE.Scene();
   scene.environment = envTex;
   scene.environmentIntensity = 0.3;
-  const skyTop = look.skyTop || a.decay, skyBottom = look.skyHorizon || a.atmosphereColor;
-  scene.add(skyDome(skyTop, skyBottom));
+  const skyTop = a.decay, skyBottom = a.atmosphereColor;
+  const sky = skyDome(skyTop, skyBottom);
+  scene.add(sky);
   scene.fog = new THREE.Fog(new THREE.Color(a.fogColor || skyBottom), Math.min(a.fogEnd * 0.25, 600), a.fogEnd);
   const dir = sunDirection(a.clockTime);
   const sun = new THREE.DirectionalLight(new THREE.Color(a.tint), a.brightness * 0.9);
@@ -277,7 +278,12 @@ async function scene(data) {
   scene.add(merged(data.parts));
   scene.add(merged(data.zone));
   if (data.terrain && data.terrain.length) {
-    scene.add(terrainGroup(data.terrain, data.terrainColors, { color: look.waterColor || w.oceanColor, transparency: look.waterTransparency ?? 0.3 }));
+    const wa = look.water || { color: w.oceanColor, transparency: 0.3 };
+    // Tiefe: Roblox-Wasser wird mit der Tiefe zur Wasserfarbe – hier ein dunkler Grund
+    const deep = new THREE.Mesh(new THREE.PlaneGeometry(20000, 20000), new THREE.MeshBasicMaterial({ color: new THREE.Color(wa.color).multiplyScalar(0.45), fog: true }));
+    deep.rotateX(-Math.PI / 2); deep.position.set(data.origin, -12.5, 1000);
+    scene.add(deep);
+    scene.add(terrainGroup(data.terrain, data.terrainColors, { color: wa.color, transparency: wa.transparency }));
   }
   for (const l of (data.lights || []).slice(0, 40)) {
     const pl = new THREE.PointLight(new THREE.Color(l.c), l.b * 4, l.range * 1.5, 1.2);
@@ -300,6 +306,7 @@ async function scene(data) {
   else [from, to] = views[Q.get('view') || 'island'];
   const cam = new THREE.PerspectiveCamera(Number(Q.get('fov') || 70), W / H, 0.3, 9000);
   lookAt(cam, from, to);
+  sky.position.copy(cam.position); // Kuppel folgt der Kamera, sonst schneidet far-Plane die Kuppel ab
   const focus = new THREE.Vector3(...to);
   const span = Number(Q.get('shadow') || 140);
   sun.position.copy(focus).addScaledVector(dir, 600);
