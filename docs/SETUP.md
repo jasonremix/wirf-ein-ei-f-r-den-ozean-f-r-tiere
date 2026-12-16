@@ -49,8 +49,9 @@ Start aus Code.
    Ohne diese Einstellung nutzt der Server automatisch einen temporären Speicher. Im Spiel
    erscheint dann der Hinweis „Testmodus: Spielstände werden nicht gespeichert“.
 3. **Spieleinstellungen → Allgemein:**
-   * **Max. Spieler = 8.** Jeder Server hat 8 Inselplätze (`GameConfig.MaxPlots`). Ein
-     neunter Spieler würde höflich abgewiesen.
+   * **Max. Spieler = 200.** Jeder Server hat pro Welt 200 Inselplätze (`GameConfig.MaxPlots`).
+     Die Einstellung ist seit dem 16.12.2026 per Open Cloud gesetzt (`serverSize`). Ist die
+     Servergröße größer als `MaxPlots`, werden überzählige Spieler höflich abgewiesen.
    * Genre und Geräte: Computer, Smartphone, Tablet und Konsole aktivieren. Die Oberfläche
      unterstützt alle vier.
 4. **Avatar:** Die Einstellungen aus `default.project.json` (Laufgeschwindigkeit 20, Zoom

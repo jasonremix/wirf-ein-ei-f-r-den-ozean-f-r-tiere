@@ -12,7 +12,19 @@ hochgeladenen Assets und keine manuell gebauten Teile in Studio.
 | `src/server`  | `ServerScriptService.Server`                       | `Main` (Script), Services, Domäne, Weltbau    |
 | `src/client`  | `StarterPlayer.StarterPlayerScripts.Client`        | `Main` (LocalScript), Kern, UI, Controller    |
 
-`Workspace.StreamingEnabled = false` (die Welt ist prozedural und kompakt), `Gravity = 196.2`.
+`Workspace.StreamingEnabled = true` (Zielradius 1024, Mindestradius 128, `ModelStreamingBehavior = Improved`),
+`Gravity = 196.2`. Bis zu 200 Spieler pro Server: Jeder Client lädt nur seine Umgebung.
+
+* Die eigene Insel ist für ihren Besitzer `PersistentPerPlayer` und damit immer geladen
+  (Katapult, Bauen, Sammeln). Fremde Inseln streamen atomar, also nie halb.
+* Teleports und der Aufschlagpunkt eigener Würfe werden mit `RequestStreamAroundAsync` vorab
+  geladen (`src/server/World/Streaming.luau`).
+* Fremde Würfe gehen nur an Spieler in Sichtweite (`Network.pushNear`): Nachbarn im Umkreis von
+  260 Studs um das Katapult sehen alles. Bis 900 Studs um die Flugbahn gibt es höchstens drei
+  Würfe pro Sekunde und Zuschauer (`GameConfig.Throw`).
+* Serverweite Fund-Ansagen sind gedrosselt. Geheime und exklusive Funde kommen immer durch.
+* Begleiter anderer Spieler erscheinen nur in der Nähe (200 Studs). Bei vielen Spielern zeigt
+  jeder weniger Tiere (zusammen etwa 48, mindestens 2 pro Spieler).
 
 ## Schichten
 
@@ -114,9 +126,19 @@ Services bereit sind.
 
 ### Welt
 
-`WorldService` baut sechs Zonen entlang der X-Achse (Abstand 4200 Studs) mit Hub, Portalen
-und VIP-Lounge. `IslandService` vergibt pro Server bis zu 8 Grundstücke
-(`GameConfig.MaxPlots`) und baut jede Insel über `IslandBuilder` aus dem Profil. Gebaut
+`WorldService` baut sechs Zonen entlang der X-Achse (Abstand 6000 Studs) mit Hub, Portalen
+und VIP-Lounge. Jede Zone ist eine Inselstadt aus 25 × 8 = 200 Plätzen
+(`GameConfig.PlotColumns`, `PlotRows`, `MaxPlots`):
+
+* Reihe 0 liegt an der Küste, die weiteren Reihen dahinter.
+* Plätze werden reihenweise von der Mitte aus vergeben (`Layout.plotSlot`).
+* Hinter jeder Reihe verläuft ein Steg. Ein Mittelsteg führt zum Hub, der hinter der letzten
+  Reihe liegt.
+* Die Wurfweite zählt immer ab der Küste (`Layout.landingZ`), egal aus welcher Reihe geworfen
+  wird.
+
+`IslandService` baut jede Insel über `IslandBuilder` aus dem Profil, samt Brücke zum Steg
+ihrer Reihe. Gebaut
 werden Katapult-Plattform, Stationen mit Tieren, Gebäude, Dekorationen, Labor und
 Einsammelpunkt. Verlässt der Spieler das Spiel oder wechselt die Welt, wird die Insel neu
 gebaut.

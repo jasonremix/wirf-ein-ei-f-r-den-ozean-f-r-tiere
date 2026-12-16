@@ -10,7 +10,7 @@ ist, was nur im echten Roblox geprüft werden kann und welche Grenzen bewusst ge
 |---|---|---|---|
 | 1 | ~~Gamepässe und Entwicklerprodukte anlegen~~ **erledigt 16.12.2026**: 9 Gamepässe und 6 Produkte per Open Cloud angelegt, IDs eingetragen | `src/shared/Config/Monetization.luau`, Preise in SETUP.md §4 | – |
 | 2 | Für Tests **in Studio**: Studio-Zugriff auf API-Dienste aktivieren (Game Settings → Security). Auf den Live-Servern ist der DataStore immer verfügbar | Roblox Studio | Nur in Studio: Ohne Zugriff speichert das Spiel temporär und zeigt „Testmodus: Spielstände werden nicht gespeichert“. |
-| 3 | ~~Max Players auf 8 setzen~~ **erledigt 16.12.2026** (Serverröße 8 = `GameConfig.MaxPlots`) | – | – |
+| 3 | ~~Max. Spieler setzen~~ **erledigt 16.12.2026**: Servergröße 200 = `GameConfig.MaxPlots` (Version 63) | – | – |
 | 4 | Spieltest in Studio und auf echten Geräten (siehe §2) | Studio, Handy, Tablet, Konsole | Die Tests laufen ohne die Roblox-Engine (siehe TESTPROTOKOLL.md, „Was die Tests nicht abdecken“). |
 
 ## 2. Im echten Roblox prüfen
@@ -29,13 +29,18 @@ müssen einmal von Hand geprüft werden:
   (Auswahl in Menüs, R1/L1 für den Winkel, A/B beim Bauen), ProximityPrompts auf allen Geräten.
 * **Oberfläche:** Skalierung auf kleinen Handys (Safe Area, Notch) und auf dem Fernseher
   (Konsole, große Entfernung).
-* **Leistung:** Bis zu 8 Inseln mit prozeduralen Gebäuden und Tieren, StreamingEnabled ist aus.
-  Bildrate auf schwachen Handys messen; bei Bedarf Detailstufen oder Streaming einführen.
+* **Leistung mit 200 Spielern:** Bis zu 200 Inseln pro Server mit Streaming. Folgendes auf
+  schwachen Handys in einem vollen Server prüfen:
+  * Bildrate und Speicher (Developer Console → Memory).
+  * Ob fremde Inseln am Rand des Streamingradius stören.
+  * Netzwerk-Eingang pro Client.
+  * Bei Bedarf `StreamingTargetRadius` senken oder `GameConfig.Throw.ViewRadius` und
+    `FarPerSecond` verkleinern.
 * **Klänge:** Die Effekte nutzen eingebaute Klänge (`rbxasset://sounds/...`). Prüfen, ob alle
   auf jeder Plattform vorhanden sind; sonst eigene IDs in `Sound.Library` eintragen.
 * **DataStore unter Last:** Autosave alle 60 s pro Spieler. Die Bestenlisten schreiben höchstens
-  einmal pro Minute und Spieler (nur geänderte Werte) und lesen alle 120 s. Mit 8 Spielern sind
-  das rechnerisch etwa 40 von 140 Schreibvorgängen pro Minute. Das sollte im Live-Betrieb trotzdem
+  einmal pro Minute und Spieler (nur geänderte Werte) und lesen alle 120 s. Mit 200 Spielern sind
+  das rechnerisch etwa 1000 von 2060 Schreibvorgängen pro Minute (Budget 60 + 10 pro Spieler). Das sollte im Live-Betrieb trotzdem
   einmal in der Developer Console (DataStores) beobachtet werden.
 * **Käufe:** Je einen Gamepass und ein Produkt mit echten IDs in Studio testen (Testkäufe sind
   kostenlos). Im Live-Spiel mit einem zweiten Konto testen, denn das Ersteller-Konto besitzt alle

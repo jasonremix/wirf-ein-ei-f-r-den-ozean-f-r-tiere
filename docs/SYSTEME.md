@@ -82,7 +82,7 @@ umgesetzt, über die Oberfläche bedienbar und durch Tests abgedeckt (siehe TEST
 
 ## 3. Tycoon-Insel pro Spieler
 
-* Bis zu 8 Grundstücke pro Server. Jeder Spieler erhält beim Beitreten eine eigene Insel.
+* Bis zu 200 Grundstücke pro Server (Inselstadt aus 25 × 8 Plätzen pro Welt). Jeder Spieler erhält beim Beitreten eine eigene Insel.
   Ein voller Server weist neue Spieler höflich ab.
 * **Gebäude:**
   * Tierstationen: bis 20, je bis Stufe 10.
