@@ -1,0 +1,718 @@
+--!strict
+-- Hauptanzeige: Level & XP, Währungen, Einkommen, Menüleiste, Ziel-Tracker, aktive Tränke,
+-- Event-Anzeige, Schnellreise und das Wurf-Panel (Winkel, Kraftmesser, Wind, Ei-Auswahl).
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Worlds = require(Shared.Config.Worlds)
+local Eggs = require(Shared.Config.Eggs)
+local Progression = require(Shared.Config.Progression)
+local GameConfig = require(Shared.Config.GameConfig)
+local Format = require(Shared.Logic.Format)
+local Formulas = require(Shared.Logic.Formulas)
+local Stats = require(Shared.Logic.Stats)
+
+local Theme = require(script.Parent.Theme)
+local Kit = require(script.Parent.Kit)
+local Root = require(script.Parent.Root)
+local Panels = require(script.Parent.Panels)
+local Goals = require(script.Parent.Goals)
+local Notify = require(script.Parent.Notify)
+local Core = script.Parent.Parent.Core
+local State = require(Core.State)
+local Net = require(Core.Net)
+local Signal = require(Core.Signal)
+local Sound = require(Core.Sound)
+
+local C = Theme.Colors
+local HUD = {}
+
+HUD.onThrowPressed = Signal.new()
+HUD.onAngle = Signal.new() -- (delta)
+HUD.onAutoAim = Signal.new()
+HUD.onBuildPressed = Signal.new()
+
+HUD.MENU = {
+	{ id = "eggs", icon = "🥚", caption = "Eier", color = C.orange },
+	{ id = "pets", icon = "🐾", caption = "Tiere", color = C.green },
+	{ id = "upgrades", icon = "🏹", caption = "Werkstatt", color = C.blue },
+	{ id = "island", icon = "🏝️", caption = "Insel", color = C.teal },
+	{ id = "worlds", icon = "🗺️", caption = "Welten", color = C.purple },
+	{ id = "shop", icon = "🛒", caption = "Shop", color = C.pink },
+	{ id = "rebirth", icon = "🔄", caption = "Rebirth", color = C.yellow },
+	{ id = "daily", icon = "🎁", caption = "Täglich", color = C.red },
+	{ id = "events", icon = "🎉", caption = "Event", color = C.teal },
+	{ id = "cosmetics", icon = "🎨", caption = "Stil", color = Theme.hex("#FF8AD8") },
+	{ id = "trade", icon = "🤝", caption = "Handel", color = C.orange },
+	{ id = "leaderboards", icon = "🏆", caption = "Ränge", color = Theme.hex("#E8B400") },
+	{ id = "settings", icon = "⚙️", caption = "Optionen", color = C.gray },
+}
+
+local refs: { [string]: any } = {}
+HUD.refs = refs
+
+------------------------------------------------------------------------------------------
+-- Bausteine
+------------------------------------------------------------------------------------------
+local function pill(
+	parent: Instance,
+	name: string,
+	icon: string,
+	color: Color3,
+	width: number,
+	order: number
+): TextLabel
+	local f = Kit.frame(parent, {
+		name = name,
+		size = UDim2.fromOffset(width, 42),
+		color = C.panel,
+		radius = 21,
+		stroke = true,
+		order = order,
+	})
+	local circle = Kit.frame(f, {
+		size = UDim2.fromOffset(46, 46),
+		pos = UDim2.new(0, -6, 0.5, 0),
+		anchor = Vector2.new(0, 0.5),
+		color = color,
+		stroke = true,
+	})
+	Kit.round(circle)
+	Kit.label(circle, icon, { size = UDim2.fromScale(1, 1), textSize = 24 })
+	return Kit.label(f, "0", {
+		name = "Value",
+		size = UDim2.new(1, -52, 1, 0),
+		pos = UDim2.fromOffset(46, 0),
+		textSize = 22,
+		scaled = true,
+		color = C.ink,
+	})
+end
+
+local function buildProfile(layer: Frame)
+	local f = Kit.frame(layer, {
+		name = "Profile",
+		size = UDim2.fromOffset(300, 74),
+		pos = UDim2.fromOffset(14, Root.topInset + 4),
+	})
+	local lvl = Kit.frame(f, { size = UDim2.fromOffset(70, 70), color = C.yellow, stroke = true })
+	Kit.round(lvl)
+	Kit.gradient(lvl, Color3.new(1, 1, 1), Color3.fromRGB(220, 200, 150))
+	refs.level = Kit.label(lvl, "1", {
+		name = "Level",
+		size = UDim2.new(1, 0, 0.6, 0),
+		pos = UDim2.fromScale(0, 0.28),
+		textSize = 28,
+		scaled = true,
+		color = C.white,
+		stroke = true,
+	})
+	Kit.label(lvl, "LEVEL", {
+		size = UDim2.new(1, 0, 0.26, 0),
+		pos = UDim2.fromScale(0, 0.08),
+		textSize = 12,
+		color = C.white,
+		stroke = true,
+	})
+	refs.xp = Kit.progress(f, {
+		name = "XP",
+		size = UDim2.fromOffset(216, 24),
+		pos = UDim2.fromOffset(78, 8),
+	}, C.xp)
+	refs.world = Kit.label(f, "", {
+		name = "World",
+		size = UDim2.fromOffset(216, 30),
+		pos = UDim2.fromOffset(78, 38),
+		align = "left",
+		textSize = 18,
+		color = C.white,
+		stroke = true,
+	})
+end
+
+local function buildCurrencies(layer: Frame)
+	local f = Kit.frame(layer, {
+		name = "Currencies",
+		size = UDim2.fromOffset(700, 46),
+		pos = UDim2.new(0.5, 0, 0, Root.topInset + 6),
+		anchor = Vector2.new(0.5, 0),
+	})
+	Kit.list(f, "x", 18, Enum.HorizontalAlignment.Center)
+	refs.coins = pill(f, "Coins", "🪙", C.coin, 190, 1)
+	refs.gems = pill(f, "Gems", "💎", C.gem, 140, 2)
+	refs.rp = pill(f, "RebirthPoints", "🔄", C.rebirth, 110, 3)
+	refs.tokens = pill(f, "Tokens", "🎉", C.teal, 130, 4)
+	refs.rpFrame = refs.rp.Parent
+	refs.tokenFrame = refs.tokens.Parent
+	refs.tokenIcon = (refs.tokens.Parent :: Instance):FindFirstChildOfClass("Frame")
+
+	local sub = Kit.frame(layer, {
+		name = "SubBar",
+		size = UDim2.fromOffset(560, 36),
+		pos = UDim2.new(0.5, 0, 0, Root.topInset + 58),
+		anchor = Vector2.new(0.5, 0),
+	})
+	Kit.list(sub, "x", 10, Enum.HorizontalAlignment.Center)
+	refs.income = Kit.label(sub, "📈 +0/s", {
+		name = "Income",
+		size = UDim2.fromOffset(170, 32),
+		textSize = 18,
+		color = C.white,
+		stroke = true,
+		order = 1,
+		bg = Color3.fromRGB(40, 50, 70),
+	})
+	refs.income.BackgroundTransparency = 0.35
+	Kit.corner(refs.income, 16)
+	refs.collect = Kit.button(sub, "💰 Einsammeln", {
+		name = "Collect",
+		size = UDim2.fromOffset(220, 34),
+		color = C.yellow,
+		textSize = 17,
+		order = 2,
+		onClick = function()
+			local ok, data = Net.callOnce("Collect")
+			if ok and data and data.amount then
+				Notify.float("+" .. Format.number(data.amount) .. " 🪙", C.coin)
+				Sound.play("coin")
+			end
+		end,
+	})
+	refs.collect.Visible = false
+end
+
+local function buildMenu(layer: Frame)
+	local f = Kit.frame(layer, {
+		name = "Menu",
+		size = UDim2.fromOffset(3 * 64 + 2 * 8, 5 * 72),
+		pos = UDim2.fromOffset(14, Root.topInset + 92),
+	})
+	Kit.grid(f, Vector2.new(64, 64), 8)
+	refs.menu = {}
+	for i, m in ipairs(HUD.MENU) do
+		local b = Kit.iconButton(f, m.icon, m.caption, m.color, 64, function()
+			Panels.toggle(m.id)
+		end)
+		b.LayoutOrder = i
+		refs.menu[m.id] = b
+	end
+	refs.dailyBadge = Kit.badge(refs.menu.daily)
+	refs.eventBadge = Kit.badge(refs.menu.events)
+	refs.tradeBadge = Kit.badge(refs.menu.trade)
+
+	-- Schnellreise
+	local travel = Kit.frame(layer, {
+		name = "Travel",
+		size = UDim2.fromOffset(3 * 64 + 2 * 8, 48),
+		pos = UDim2.fromOffset(14, Root.topInset + 92 + 5 * 72 + 4),
+	})
+	Kit.list(travel, "x", 8)
+	local function travelButton(icon: string, target: string, color: Color3, order: number): TextButton
+		local b = Kit.button(travel, icon, {
+			size = UDim2.fromOffset(48, 46),
+			color = color,
+			textSize = 22,
+			order = order,
+			onClick = function()
+				Net.callOnce("Teleport", target)
+			end,
+		})
+		b.Name = "Travel_" .. target
+		return b
+	end
+	travelButton("🏹", "catapult", C.blue, 1)
+	travelButton("🏠", "home", C.green, 2)
+	travelButton("⚓", "hub", C.purple, 3)
+	refs.build = Kit.button(travel, "🔨", {
+		name = "Build",
+		size = UDim2.fromOffset(48, 46),
+		color = C.orange,
+		textSize = 22,
+		order = 4,
+		onClick = function()
+			HUD.onBuildPressed:Fire()
+		end,
+	})
+end
+
+local function buildRight(layer: Frame)
+	local col = Kit.frame(layer, {
+		name = "Right",
+		size = UDim2.fromOffset(310, 400),
+		pos = UDim2.new(1, -14, 0, Root.topInset + 4),
+		anchor = Vector2.new(1, 0),
+	})
+	Kit.list(col, "y", 8, Enum.HorizontalAlignment.Right)
+	-- Ziel
+	local goal = Kit.new("TextButton", {
+		Name = "Goal",
+		Text = "",
+		AutoButtonColor = false,
+		Size = UDim2.fromOffset(300, 92),
+		BackgroundColor3 = C.panel,
+		BorderSizePixel = 0,
+		LayoutOrder = 1,
+	}, col)
+	Kit.corner(goal, 14)
+	Kit.stroke(goal, C.outline, 3)
+	Kit.label(goal, "🎯 NÄCHSTES ZIEL", {
+		size = UDim2.new(1, -16, 0, 20),
+		pos = UDim2.fromOffset(8, 4),
+		align = "left",
+		textSize = 14,
+		color = C.inkSoft,
+	})
+	refs.goalText = Kit.label(goal, "", {
+		name = "GoalText",
+		size = UDim2.new(1, -16, 0, 38),
+		pos = UDim2.fromOffset(8, 22),
+		align = "left",
+		textSize = 17,
+		scaled = true,
+	})
+	refs.goalBar = Kit.progress(goal, {
+		name = "GoalBar",
+		size = UDim2.new(1, -16, 0, 20),
+		pos = UDim2.fromOffset(8, 64),
+	}, C.blue)
+	refs.goal = goal
+	Kit.onClick(goal, function()
+		local g = refs.currentGoal
+		if not g then
+			return
+		end
+		if g.panel then
+			Panels.open(g.panel)
+		elseif g.action == "catapult" then
+			Net.callOnce("Teleport", "catapult")
+		elseif g.action == "collect" then
+			Net.callOnce("Collect")
+		end
+	end)
+	-- Event
+	refs.eventPill = Kit.button(col, "", {
+		name = "EventPill",
+		size = UDim2.fromOffset(300, 40),
+		color = C.teal,
+		textSize = 17,
+		order = 2,
+		onClick = function()
+			Panels.open("events")
+		end,
+	})
+	refs.eventPill.Visible = false
+	-- Tränke
+	refs.boosts = Kit.frame(col, { name = "Boosts", size = UDim2.fromOffset(300, 0), order = 3 })
+	refs.boosts.AutomaticSize = Enum.AutomaticSize.Y
+	Kit.list(refs.boosts, "y", 6, Enum.HorizontalAlignment.Right)
+end
+
+------------------------------------------------------------------------------------------
+-- Wurf-Panel
+------------------------------------------------------------------------------------------
+local throwRefs: { [string]: any } = {}
+HUD.throwRefs = throwRefs
+
+local function buildThrowPanel(layer: Frame)
+	local panel = Kit.frame(layer, {
+		name = "ThrowPanel",
+		size = UDim2.fromOffset(640, 136),
+		pos = UDim2.new(0.5, 0, 1, -14),
+		anchor = Vector2.new(0.5, 1),
+		color = C.panel,
+		transparency = 0.05,
+		radius = 20,
+		stroke = true,
+		strokeThickness = 4,
+	})
+	throwRefs.panel = panel
+	-- obere Zeile: Wind, Ei, Vorhersage
+	local top = Kit.frame(panel, { size = UDim2.new(1, -20, 0, 34), pos = UDim2.fromOffset(10, 8) })
+	Kit.list(top, "x", 8, Enum.HorizontalAlignment.Center)
+	throwRefs.wind = Kit.label(top, "🌬️ 0 m/s", {
+		name = "Wind",
+		size = UDim2.fromOffset(150, 34),
+		textSize = 17,
+		order = 1,
+		bg = C.cardAlt,
+	})
+	Kit.corner(throwRefs.wind, 10)
+	throwRefs.egg = Kit.button(top, "🥚 Strand-Ei", {
+		name = "Egg",
+		size = UDim2.fromOffset(250, 34),
+		color = C.orange,
+		textSize = 16,
+		order = 2,
+		onClick = function()
+			Panels.open("eggs", { tab = "mine" })
+		end,
+	})
+	throwRefs.predict = Kit.label(top, "", {
+		name = "Predict",
+		size = UDim2.fromOffset(170, 34),
+		textSize = 16,
+		order = 3,
+		bg = C.cardAlt,
+	})
+	Kit.corner(throwRefs.predict, 10)
+
+	-- untere Zeile: Winkel, Kraftmesser, Wurf-Button
+	local row = Kit.frame(panel, { size = UDim2.new(1, -20, 0, 76), pos = UDim2.fromOffset(10, 50) })
+	Kit.list(row, "x", 10, Enum.HorizontalAlignment.Center, Enum.VerticalAlignment.Center)
+	local angleBox = Kit.frame(row, { name = "Angle", size = UDim2.fromOffset(168, 70), order = 1 })
+	Kit.button(angleBox, "−", {
+		name = "AngleDown",
+		size = UDim2.fromOffset(40, 40),
+		pos = UDim2.fromOffset(0, 2),
+		color = C.blue,
+		textSize = 24,
+		onClick = function()
+			HUD.onAngle:Fire(-5)
+		end,
+	})
+	throwRefs.angle = Kit.label(angleBox, "40°", {
+		name = "Value",
+		size = UDim2.fromOffset(76, 40),
+		pos = UDim2.fromOffset(44, 2),
+		textSize = 26,
+	})
+	Kit.button(angleBox, "+", {
+		name = "AngleUp",
+		size = UDim2.fromOffset(40, 40),
+		pos = UDim2.fromOffset(124, 2),
+		color = C.blue,
+		textSize = 24,
+		onClick = function()
+			HUD.onAngle:Fire(5)
+		end,
+	})
+	Kit.button(angleBox, "🎯 Bester Winkel", {
+		name = "AutoAim",
+		size = UDim2.fromOffset(164, 24),
+		pos = UDim2.fromOffset(0, 46),
+		color = C.teal,
+		textSize = 13,
+		onClick = function()
+			HUD.onAutoAim:Fire()
+		end,
+	})
+	local meter = Kit.frame(row, {
+		name = "Meter",
+		size = UDim2.fromOffset(250, 44),
+		color = C.panelDark,
+		radius = 12,
+		stroke = true,
+		order = 2,
+		clip = true,
+	})
+	local fill = Kit.frame(meter, { name = "Gradient", size = UDim2.fromScale(1, 1), color = C.white })
+	Kit.new("UIGradient", {
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 90, 90)),
+			ColorSequenceKeypoint.new(0.6, Color3.fromRGB(255, 210, 70)),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(90, 220, 90)),
+		}),
+	}, fill)
+	fill.BackgroundTransparency = 0.35
+	throwRefs.meterFill = fill
+	throwRefs.needle = Kit.frame(meter, {
+		name = "Needle",
+		size = UDim2.new(0, 8, 1, 8),
+		pos = UDim2.new(0.35, 0, 0.5, 0),
+		anchor = Vector2.new(0.5, 0.5),
+		color = C.ink,
+		z = 3,
+	})
+	Kit.corner(throwRefs.needle, 4)
+	throwRefs.meterText = Kit.label(meter, "Kraft", {
+		name = "Text",
+		size = UDim2.fromScale(1, 1),
+		textSize = 18,
+		color = C.white,
+		stroke = true,
+		z = 4,
+	})
+	throwRefs.button = Kit.button(row, "WERFEN!", {
+		name = "Throw",
+		size = UDim2.fromOffset(170, 66),
+		color = C.green,
+		textSize = 26,
+		order = 3,
+		onClick = function()
+			HUD.onThrowPressed:Fire()
+		end,
+		sound = "charge",
+	})
+	throwRefs.hint = Kit.label(panel, "[F] laden/werfen  •  [↑/↓] Winkel  •  [G] bester Winkel", {
+		name = "Hint",
+		size = UDim2.new(1, 0, 0, 18),
+		pos = UDim2.new(0, 0, 1, 2),
+		textSize = 14,
+		color = C.white,
+		stroke = true,
+	})
+	-- Hinweis, wenn man nicht am Katapult steht
+	throwRefs.goButton = Kit.button(layer, "🏹 Zum Katapult", {
+		name = "GoCatapult",
+		size = UDim2.fromOffset(240, 56),
+		pos = UDim2.new(0.5, 0, 1, -18),
+		anchor = Vector2.new(0.5, 1),
+		color = C.blue,
+		textSize = 22,
+		onClick = function()
+			Net.callOnce("Teleport", "catapult")
+		end,
+	})
+	panel.Visible = false
+end
+
+-- API für den Katapult-Controller
+HUD.throw = {}
+
+function HUD.throw.setVisible(visible: boolean)
+	throwRefs.panel.Visible = visible
+	throwRefs.goButton.Visible = not visible and State.loaded
+end
+
+function HUD.throw.setState(state: string, seconds: number?)
+	local b = throwRefs.button :: TextButton
+	if state == "idle" then
+		b.Text = "WERFEN!"
+		Kit.setColor(b, C.green)
+		Kit.setEnabled(b, true)
+		throwRefs.meterText.Text = "Kraft"
+	elseif state == "charging" then
+		b.Text = "LOS!"
+		Kit.setColor(b, C.red)
+		Kit.setEnabled(b, true)
+	elseif state == "flying" then
+		b.Text = "🥚 …"
+		Kit.setEnabled(b, false)
+	elseif state == "reload" then
+		b.Text = string.format("⏳ %.1fs", math.max(0, seconds or 0))
+		Kit.setEnabled(b, false)
+	end
+end
+
+function HUD.throw.setMeter(power: number?)
+	if power then
+		throwRefs.needle.Position = UDim2.new(math.clamp(power, 0, 1), 0, 0.5, 0)
+		throwRefs.meterText.Text = string.format("%d %%", math.floor(power * 100 + 0.5))
+	else
+		throwRefs.needle.Position = UDim2.new(GameConfig.Throw.MeterMin, 0, 0.5, 0)
+	end
+end
+
+function HUD.throw.setAngle(angle: number)
+	throwRefs.angle.Text = string.format("%d°", math.floor(angle + 0.5))
+end
+
+function HUD.throw.setWind(wind: number)
+	local arrow = if wind > 0.05 then "➡️" elseif wind < -0.05 then "⬅️" else "•"
+	throwRefs.wind.Text = string.format("🌬️ %s %+.1f m/s²", arrow, wind)
+	throwRefs.wind.TextColor3 = if wind > 0.05 then Theme.darken(C.green, 0.3) elseif wind < -0.05 then C.red else C.ink
+end
+
+function HUD.throw.setEgg(eggId: string, count: number?)
+	local egg = Eggs.ById[eggId]
+	local name = egg and egg.name or "?"
+	if egg and egg.currency == "free" then
+		throwRefs.egg.Text = "🥚 " .. name .. "  (∞)"
+	else
+		throwRefs.egg.Text = string.format("🥚 %s  ×%d", name, count or 0)
+	end
+end
+
+function HUD.throw.setPrediction(meters: number?)
+	throwRefs.predict.Text = if meters then "🎯 max. ≈ " .. Format.distance(meters) else ""
+end
+
+function HUD.throw.setHint(text: string)
+	throwRefs.hint.Text = text
+end
+
+------------------------------------------------------------------------------------------
+-- Aktualisierung
+------------------------------------------------------------------------------------------
+local function updateCurrencies()
+	local d = State.data
+	refs.coins.Text = Format.number(d.coins)
+	refs.gems.Text = Format.number(d.gems)
+	refs.rp.Text = Format.number(d.rebirthPoints)
+	refs.rpFrame.Visible = d.rebirths > 0 or d.rebirthPoints > 0
+	local e = State.activeEvent()
+	refs.tokenFrame.Visible = e ~= nil
+	if e then
+		refs.tokens.Text = Format.number(State.tokens())
+		local icon = refs.tokenIcon and refs.tokenIcon:FindFirstChildOfClass("TextLabel")
+		if icon then
+			icon.Text = e.tokenIcon
+		end
+	end
+	local pending = d.island.pending or 0
+	refs.collect.Visible = pending >= 1
+	refs.collect.Text = "💰 +" .. Format.number(pending) .. " einsammeln"
+end
+
+local function updateLevel()
+	local d = State.data
+	refs.level.Text = tostring(d.level)
+	local need = Formulas.xpForLevel(d.level)
+	if d.level >= GameConfig.Level.MaxLevel then
+		Kit.setProgress(refs.xp, 1, "MAX")
+	else
+		Kit.setProgress(refs.xp, d.xp / need, string.format("XP %s / %s", Format.number(d.xp), Format.number(need)))
+	end
+	local w = Worlds.ById[d.worlds.current]
+	refs.world.Text = (w and (w.icon .. " " .. w.name) or "")
+		.. (if d.rebirths > 0 then "  •  🔄" .. d.rebirths else "")
+end
+
+local function updateIncome()
+	local d = State.data
+	local ips = Stats.incomePerSecond(d, State.statsCtx())
+	refs.income.Text = "📈 +" .. Format.number(ips) .. "/s"
+end
+
+local function updateGoal()
+	if not State.data.settings.showHints then
+		refs.goal.Visible = false
+		return
+	end
+	local g = Goals.next(State.data)
+	refs.currentGoal = g
+	refs.goal.Visible = g ~= nil
+	if g then
+		refs.goalText.Text = g.text
+		refs.goalBar.Visible = g.progress ~= nil
+		if g.progress then
+			Kit.setProgress(refs.goalBar, g.progress, g.progressText)
+		end
+	end
+end
+
+local function updateBoosts()
+	local d = State.data
+	local now = State.now()
+	local container = refs.boosts :: Frame
+	Kit.clear(container)
+	local order = 0
+	for _, b in ipairs(Progression.Boosts) do
+		local endsAt = d.boosts.active[b.id]
+		if endsAt and endsAt > now then
+			order += 1
+			local l = Kit.label(container, string.format("%s %s  %s", b.icon, b.name, Format.time(endsAt - now)), {
+				name = "Boost_" .. b.id,
+				size = UDim2.fromOffset(240, 32),
+				textSize = 16,
+				order = order,
+				bg = C.panel,
+			})
+			Kit.corner(l, 12)
+			Kit.stroke(l, C.green, 2)
+		end
+	end
+	if State.has("vip") then
+		order += 1
+		local l = Kit.label(container, "👑 VIP aktiv", {
+			name = "VIP",
+			size = UDim2.fromOffset(160, 30),
+			textSize = 16,
+			order = order,
+			bg = C.yellow,
+		})
+		Kit.corner(l, 12)
+	end
+end
+
+local function updateEvent()
+	local e = State.activeEvent()
+	refs.eventPill.Visible = e ~= nil
+	refs.eventBadge.Visible = e ~= nil
+	if e and State.event then
+		refs.eventPill.Text =
+			string.format("%s %s  •  %s", e.tokenIcon, e.name, Format.time(State.event.endsAt - State.now()))
+		Kit.setColor(refs.eventPill, Theme.hex(e.color2))
+	end
+end
+
+local function updateDaily()
+	local daily = State.session and State.session.daily
+	local d = State.data
+	local available = false
+	if d then
+		local since = State.now() - d.daily.last
+		available = d.daily.last == 0 or since >= GameConfig.Daily.Cooldown
+	elseif daily then
+		available = daily.available
+	end
+	refs.dailyBadge.Visible = available
+end
+
+function HUD.setTradeBadge(visible: boolean)
+	refs.tradeBadge.Visible = visible
+end
+
+function HUD.setBuildVisible(visible: boolean)
+	refs.build.Visible = visible
+end
+
+local elapsed = 0
+local function onHeartbeat(dt: number)
+	elapsed += dt
+	if elapsed < 1 then
+		return
+	end
+	elapsed = 0
+	if not State.loaded then
+		return
+	end
+	updateIncome()
+	updateBoosts()
+	updateEvent()
+	updateDaily()
+end
+
+local initialized = false
+
+function HUD.init()
+	if initialized then
+		return
+	end
+	initialized = true
+	local layer = Root.layer("HUD")
+	buildProfile(layer)
+	buildCurrencies(layer)
+	buildMenu(layer)
+	buildRight(layer)
+	buildThrowPanel(layer)
+	throwRefs.goButton.Visible = false
+
+	State.watch(
+		{ "coins", "gems", "rebirthPoints", "rebirths", "events", "island", "island.pending", "event" },
+		updateCurrencies
+	)
+	State.watch({ "level", "xp", "worlds", "rebirths" }, updateLevel)
+	State.watch({ "pets", "island", "perks", "boosts", "passes", "rebirths", "worlds", "event" }, updateIncome)
+	State.watch(
+		{ "stats", "island", "island.pending", "pets", "catapults", "worlds", "level", "rebirths", "coins", "settings" },
+		updateGoal
+	)
+	State.watch({ "boosts", "passes" }, updateBoosts)
+	State.watch({ "event", "session" }, updateEvent)
+	State.watch({ "daily", "session" }, updateDaily)
+	RunService.Heartbeat:Connect(onHeartbeat)
+
+	-- Hinweistext je nach Eingabegerät
+	if Kit.isTouch() then
+		HUD.throw.setHint("Tippe WERFEN zum Laden und erneut zum Abwerfen")
+	elseif Kit.isGamepad() then
+		HUD.throw.setHint("[R2] laden/werfen  •  [R1/L1] Winkel  •  [Y] bester Winkel")
+	end
+end
+
+HUD._tick = onHeartbeat
+
+return HUD

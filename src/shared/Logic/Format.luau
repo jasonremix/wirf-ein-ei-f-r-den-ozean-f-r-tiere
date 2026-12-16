@@ -1,0 +1,97 @@
+--!strict
+-- Formatierung von Zahlen, Zeiten und Distanzen für die Benutzeroberfläche (deutsch).
+
+local Format = {}
+
+local SUFFIXES = { "", "K", "M", "Mrd", "Bio", "Brd", "Trio", "Trd", "Qa", "Qi", "Sx", "Sp", "Oc", "No", "Dc" }
+
+local function comma(s: string): string
+	return (string.gsub(s, "%.", ","))
+end
+
+-- 1234 -> "1.234", 1234567 -> "1,23M"
+function Format.number(n: number): string
+	if n ~= n then
+		return "0"
+	end
+	if n == math.huge then
+		return "∞"
+	end
+	local neg = n < 0
+	n = math.abs(n)
+	local out: string
+	if n < 10000 then
+		if n < 10 and n ~= math.floor(n) then
+			out = comma(string.format("%.1f", n))
+		else
+			out = Format.grouped(math.floor(n))
+		end
+	else
+		local idx = 1
+		while n >= 1000 and idx < #SUFFIXES do
+			n /= 1000
+			idx += 1
+		end
+		local digits = if n >= 100 then "%.0f" elseif n >= 10 then "%.1f" else "%.2f"
+		out = comma(string.format(digits, math.floor(n * 100) / 100)) .. SUFFIXES[idx]
+	end
+	return (if neg then "-" else "") .. out
+end
+
+-- Tausendertrennung mit Punkt
+function Format.grouped(n: number): string
+	local s = tostring(math.floor(math.abs(n)))
+	local result = ""
+	local len = #s
+	for i = 1, len do
+		result ..= string.sub(s, i, i)
+		local remaining = len - i
+		if remaining > 0 and remaining % 3 == 0 then
+			result ..= "."
+		end
+	end
+	return (if n < 0 then "-" else "") .. result
+end
+
+function Format.distance(meters: number): string
+	if meters < 1000 then
+		return comma(string.format("%.1f", meters)) .. " m"
+	elseif meters < 100000 then
+		return comma(string.format("%.2f", meters / 1000)) .. " km"
+	end
+	return Format.number(meters / 1000) .. " km"
+end
+
+function Format.time(seconds: number): string
+	seconds = math.max(0, math.floor(seconds))
+	local d = math.floor(seconds / 86400)
+	local h = math.floor(seconds % 86400 / 3600)
+	local m = math.floor(seconds % 3600 / 60)
+	local s = seconds % 60
+	if d > 0 then
+		return string.format("%dT %02dh", d, h)
+	elseif h > 0 then
+		return string.format("%dh %02dm", h, m)
+	elseif m > 0 then
+		return string.format("%dm %02ds", m, s)
+	end
+	return string.format("%ds", s)
+end
+
+function Format.percent(fraction: number): string
+	local p = fraction * 100
+	if p >= 10 then
+		return comma(string.format("%.0f", p)) .. " %"
+	elseif p >= 1 then
+		return comma(string.format("%.1f", p)) .. " %"
+	elseif p >= 0.01 then
+		return comma(string.format("%.2f", p)) .. " %"
+	end
+	return comma(string.format("%.4f", p)) .. " %"
+end
+
+function Format.chance(percent: number): string
+	return Format.percent(percent / 100)
+end
+
+return Format
