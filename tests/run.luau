@@ -10,6 +10,7 @@ local fs = require("@lune/fs")
 local luau = require("@lune/luau")
 local process = require("@lune/process")
 local roblox = require("@lune/roblox")
+local serde = require("@lune/serde")
 local task = require("@lune/task")
 
 -- Roblox-Datentypen und Instanzen (mit Prüfung der Eigenschaftsnamen gegen die Reflexionsdatenbank)
@@ -202,7 +203,7 @@ function makeProxy(info)
 end
 
 -- Minimale Nachbildungen für Rauchtests (keine Signale/Netzwerk)
-local tags = setmetatable({}, { __mode = "k" })
+local tags = {}
 STUB_SERVICES = {
 	CollectionService = {
 		AddTag = function(_, inst, tag)
@@ -225,6 +226,12 @@ local ClientHarness = luau.load(fs.readFile(ROOT .. "tests/client_harness.luau")
 	debugName = "tests/client_harness.luau",
 	environment = { roblox = roblox, task = task, os = os, warn = print },
 })(roblox, task, STUB_SERVICES, ROBLOX_GLOBALS)
+
+-- Integrationsumgebung (echter Server + echter Client in einem Prozess)
+local Integration = luau.load(fs.readFile(ROOT .. "tests/integration.luau"), {
+	debugName = "tests/integration.luau",
+	environment = { roblox = roblox, os = os, warn = print },
+})(roblox, ROBLOX_GLOBALS, STUB_SERVICES, ClientHarness, FILES, luau, serde)
 
 local services = {}
 local game = {
@@ -400,6 +407,7 @@ baseEnv = {
 	ROOT = ROOT,
 	FILES = FILES,
 	ClientHarness = ClientHarness,
+	Integration = Integration,
 }
 for k, v in pairs(ROBLOX_GLOBALS) do
 	baseEnv[k] = v

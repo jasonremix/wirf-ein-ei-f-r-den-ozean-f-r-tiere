@@ -9,9 +9,12 @@ GameConfig.Version = "1.0.0"
 -- Datenhaltung
 GameConfig.DataStoreName = "WirfEinEi_PlayerData_v1"
 GameConfig.DataKeyPrefix = "player_"
-GameConfig.AutosaveInterval = 90 -- Sekunden
-GameConfig.SessionLockTimeout = 1800 -- Sekunden, danach gilt eine Sperre als verwaist
-GameConfig.LoadRetries = 6
+GameConfig.AutosaveInterval = 60 -- Sekunden (erneuert dabei auch die Sitzungssperre)
+GameConfig.SessionLockTimeout = 600 -- Sekunden ohne Erneuerung, danach gilt eine Sperre als verwaist
+-- Antwortet der sperrende Server so lange nicht auf die Freigabe-Anforderung (er gibt beim
+-- nächsten Autosave frei), gilt er als abgestürzt und die Sitzung wird übernommen.
+-- Muss größer als AutosaveInterval + Prüftakt (5 s) sein.
+GameConfig.SessionForceSteal = 75
 GameConfig.LoadRetryDelay = 2
 
 -- Welt-Layout

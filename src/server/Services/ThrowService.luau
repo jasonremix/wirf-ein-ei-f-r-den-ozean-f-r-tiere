@@ -55,7 +55,7 @@ local function nearCatapult(player: Player): boolean
 	if not pos or not root then
 		return false
 	end
-	return (root.Position - pos).Magnitude <= GameConfig.Throw.CatapultUseRadius
+	return (root.CFrame.Position - pos).Magnitude <= GameConfig.Throw.CatapultUseRadius
 end
 
 local function begin(player: Player): (boolean, string?, any)

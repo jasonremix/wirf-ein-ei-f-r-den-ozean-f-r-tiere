@@ -51,7 +51,8 @@ local function newSignal()
 end
 H.newSignal = newSignal
 
-local store = setmetatable({}, { __mode = "k" })
+-- Starke Schlüssel: Lune erzeugt für eine Instanz ohne Lua-Referenz ein neues Userdata-Objekt
+local store = {}
 function H.event(inst, name)
 	local t = store[inst]
 	if not t then
@@ -125,9 +126,13 @@ end)
 roblox.implementMethod("Instance", "GetAttributeChangedSignal", function(inst, attr)
 	return H.event(inst, "Attr:" .. attr)
 end)
-roblox.implementMethod("Instance", "WaitForChild", function(inst, name)
+roblox.implementMethod("Instance", "WaitForChild", function(inst, name, timeout)
 	local c = inst:FindFirstChild(name)
 	if not c then
+		-- Mit Zeitlimit liefert Roblox nil; ohne würde es ewig warten -> im Test ein Fehler
+		if timeout ~= nil then
+			return nil
+		end
 		error("WaitForChild: '" .. tostring(name) .. "' fehlt in " .. inst:GetFullName(), 2)
 	end
 	return c
@@ -141,7 +146,12 @@ roblox.implementMethod("TextBox", "CaptureFocus", noop)
 roblox.implementMethod("TextBox", "ReleaseFocus", noop)
 roblox.implementMethod("Humanoid", "MoveTo", noop)
 roblox.implementMethod("Humanoid", "ChangeState", noop)
-roblox.implementMethod("Player", "IsFriendsWith", function()
+-- Erweiterungspunkte für die Integrationsumgebung (Methoden lassen sich nur einmal registrieren)
+H.hooks = {}
+roblox.implementMethod("Player", "IsFriendsWith", function(p, otherId)
+	if H.hooks.isFriendsWith then
+		return H.hooks.isFriendsWith(p, otherId)
+	end
 	return false
 end)
 
@@ -180,6 +190,9 @@ roblox.implementProperty("Workspace", "CurrentCamera", function()
 	return camera
 end)
 roblox.implementMethod("Workspace", "GetServerTimeNow", function()
+	if H.hooks.serverTime then
+		return H.hooks.serverTime()
+	end
 	return os.time()
 end)
 roblox.implementMethod("Workspace", "Raycast", function()
@@ -203,7 +216,11 @@ hrp.Size = Vector3.new(2, 2, 1)
 hrp.Parent = character
 character.PrimaryPart = hrp
 local humanoid = Instance.new("Humanoid")
+-- Eigenschaften ohne Standardwert in Lune explizit setzen
+humanoid.Health = 100
+humanoid.MaxHealth = 100
 humanoid.Parent = character
+hrp.AssemblyLinearVelocity = Vector3.new()
 character.Parent = workspaceInst
 -- Character ist eine echte Ref-Eigenschaft mit Standardwert: direkt setzen
 player.Character = character
@@ -386,6 +403,40 @@ function H.install()
 		STUB_SERVICES[name] = svc
 	end
 	ROBLOX_GLOBALS.workspace = workspaceInst
+end
+
+-- Zustand früherer Tests entfernen (Handler an Services, Oberflächen, Weltobjekte)
+function H.reset()
+	for _, svc in pairs(services) do
+		if type(svc) == "table" then
+			for _, v in pairs(svc) do
+				if type(v) == "table" and v.handlers and v.Fire then
+					table.clear(v.handlers)
+				end
+			end
+		end
+	end
+	for _, c in ipairs(playerGui:GetChildren()) do
+		c:Destroy()
+	end
+	for _, c in ipairs(workspaceInst:GetChildren()) do
+		if c ~= camera and c ~= character then
+			c:Destroy()
+		end
+	end
+	for name in pairs(player:GetAttributes()) do
+		player:SetAttribute(name, nil)
+	end
+	for _, c in ipairs(player:GetChildren()) do
+		if c ~= playerGui then
+			c:Destroy()
+		end
+	end
+	character.Parent = workspaceInst
+	player.Character = character
+	hrp.CFrame = CFrame.new(0, 10, 0)
+	camera.CameraType = Enum.CameraType.Custom
+	H.lastPrompt = nil
 end
 
 -- Einen Frame simulieren

@@ -241,7 +241,7 @@ local function enforceAccess()
 					local char = visitor.Character
 					local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
 					if root then
-						local pos = root.Position
+						local pos = root.CFrame.Position
 						if pos.X > minX and pos.X < maxX and pos.Z > minZ and pos.Z < maxZ and pos.Y < 200 then
 							if not canAccess(owner, visitor) then
 								local hx, hy, hz = Layout.hubCenter(worldIndexOf(profile))
@@ -330,7 +330,7 @@ local function like(visitor: Player, owner: Player): (boolean, string?)
 	local home = IslandService.homeCFrame(owner)
 	local char = visitor.Character
 	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
-	if not home or not root or (root.Position - home.Position).Magnitude > 180 then
+	if not home or not root or (root.CFrame.Position - home.Position).Magnitude > 180 then
 		return false, "Besuche die Insel, um sie zu liken"
 	end
 	vp.likesGiven[key] = os.time()

@@ -3,7 +3,9 @@
 --
 --  * Session-Locking: Ein Profil kann immer nur von EINEM Server geladen sein. Lädt ein anderer
 --    Server das Profil (z. B. schneller Serverwechsel), fordert er die Freigabe an; dieser Server
---    speichert dann und gibt das Profil frei. Verwaiste Sperren (Absturz) verfallen nach 30 Minuten.
+--    speichert beim nächsten Autosave und gibt das Profil frei. Bleibt die Antwort aus
+--    (Absturz), wird die Sitzung nach GameConfig.SessionForceSteal Sekunden übernommen; der alte
+--    Server kann danach nichts mehr überschreiben (er erkennt die fremde Sperre beim Speichern).
 --    -> Schutz vor Duplikation über Server hinweg.
 --  * Migration & Bereinigung beim Laden (DataSchema.prepare).
 --  * Autosave, Speichern beim Verlassen und beim Herunterfahren (BindToClose).
@@ -87,31 +89,50 @@ local function loadRaw(player: Player): (boolean, any)
 		attempt += 1
 		local outcome = "error"
 		local loaded = nil
+		local stolen = false
 		waitForBudget(Enum.DataStoreRequestType.UpdateAsync)
 		local ok, err = pcall(function()
 			store:UpdateAsync(key, function(old)
 				old = old or {}
 				local lock = old.lock
+				local now = os.time()
+				stolen = false
 				if
 					lock
 					and lock.job ~= game.JobId
-					and os.time() - (tonumber(lock.t) or 0) < GameConfig.SessionLockTimeout
+					and now - (tonumber(lock.t) or 0) < GameConfig.SessionLockTimeout
 				then
-					outcome = "locked"
 					if old.force ~= game.JobId then
-						old.force = game.JobId -- Freigabe beim anderen Server anfordern
+						-- Freigabe beim anderen Server anfordern
+						outcome = "locked"
+						old.force = game.JobId
+						old.forceAt = now
 						return old
 					end
-					return nil
+					if now - (tonumber(old.forceAt) or now) < GameConfig.SessionForceSteal then
+						outcome = "locked"
+						return nil
+					end
+					-- Keine Antwort auf die Anforderung: Server gilt als abgestürzt
+					stolen = true
 				end
 				outcome = "ok"
-				old.lock = { job = game.JobId, t = os.time() }
+				old.lock = { job = game.JobId, t = now }
 				old.force = nil
+				old.forceAt = nil
 				loaded = old.data
 				return old
 			end)
 		end)
 		if ok and outcome == "ok" then
+			if stolen then
+				warn(
+					string.format(
+						"[DataService] Sitzung übernommen (keine Freigabe vom alten Server): %s",
+						player.Name
+					)
+				)
+			end
 			return true, loaded
 		end
 		if not ok then

@@ -57,7 +57,7 @@ local function checkPlayer(player: Player, dt: number)
 		return
 	end
 	local t = track(player)
-	local pos = root.Position
+	local pos = root.CFrame.Position
 	local now = os.clock()
 	if t.lastPos == nil or now < t.grace then
 		t.lastPos = pos

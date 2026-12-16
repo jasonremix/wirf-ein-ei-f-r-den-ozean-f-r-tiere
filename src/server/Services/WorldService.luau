@@ -136,7 +136,7 @@ local function rescueLoop()
 		for _, player in ipairs(Players:GetPlayers()) do
 			local char = player.Character
 			local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
-			if root and root.Position.Y < -6 then
+			if root and root.CFrame.Position.Y < -6 then
 				Reg.IslandService.spawnAtHome(player)
 				Reg.Network.push(player, "Splash", {})
 			end
