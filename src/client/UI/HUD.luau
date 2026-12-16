@@ -2,6 +2,7 @@
 -- Hauptanzeige: Level & XP, Währungen, Einkommen, Menüleiste, Ziel-Tracker, aktive Tränke,
 -- Event-Anzeige, Schnellreise und das Wurf-Panel (Winkel, Kraftmesser, Wind, Ei-Auswahl).
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -48,6 +49,8 @@ HUD.MENU = {
 	{ id = "trade", icon = "🤝", caption = "Handel", color = C.orange },
 	{ id = "leaderboards", icon = "🏆", caption = "Ränge", color = Theme.hex("#E8B400") },
 	{ id = "settings", icon = "⚙️", caption = "Optionen", color = C.gray },
+	{ id = "codes", icon = "🎟️", caption = "Codes", color = C.pink },
+	{ id = "admin", icon = "🛠️", caption = "Admin", color = C.dark, adminOnly = true },
 }
 
 local refs: { [string]: any } = {}
@@ -198,6 +201,13 @@ local function buildMenu(layer: Frame)
 		b.LayoutOrder = i
 		refs.menu[m.id] = b
 	end
+	-- Admin-Knopf nur für Admins (der Server setzt das Attribut und prüft jede Aktion selbst)
+	local adminButton = refs.menu.admin
+	local function updateAdmin()
+		adminButton.Visible = Players.LocalPlayer:GetAttribute("Admin") == true
+	end
+	updateAdmin()
+	Players.LocalPlayer:GetAttributeChangedSignal("Admin"):Connect(updateAdmin)
 	refs.dailyBadge = Kit.badge(refs.menu.daily)
 	refs.eventBadge = Kit.badge(refs.menu.events)
 	refs.tradeBadge = Kit.badge(refs.menu.trade)
@@ -303,8 +313,23 @@ local function buildRight(layer: Frame)
 		end,
 	})
 	refs.eventPill.Visible = false
+	-- Weltweites Wetter-/Admin-Event
+	refs.livePill = Kit.button(col, "", {
+		name = "LivePill",
+		size = UDim2.fromOffset(300, 40),
+		color = C.blue,
+		textSize = 17,
+		order = 3,
+		onClick = function()
+			local e = State.activeLive()
+			if e then
+				Notify.toast(e.icon .. " " .. e.description, "info")
+			end
+		end,
+	})
+	refs.livePill.Visible = false
 	-- Tränke
-	refs.boosts = Kit.frame(col, { name = "Boosts", size = UDim2.fromOffset(300, 0), order = 3 })
+	refs.boosts = Kit.frame(col, { name = "Boosts", size = UDim2.fromOffset(300, 0), order = 4 })
 	refs.boosts.AutomaticSize = Enum.AutomaticSize.Y
 	Kit.list(refs.boosts, "y", 6, Enum.HorizontalAlignment.Right)
 end
@@ -638,6 +663,22 @@ local function updateEvent()
 	end
 end
 
+local function updateLive()
+	local e = State.activeLive()
+	refs.livePill.Visible = e ~= nil
+	if e and State.live then
+		refs.livePill.Text = string.format(
+			"%s %s  •  %s  •  %s",
+			e.icon,
+			e.name,
+			e.effect,
+			Format.time(State.live.endsAt - State.now())
+		)
+		Kit.setColor(refs.livePill, Theme.hex(e.color))
+	end
+end
+HUD.updateLive = updateLive
+
 local function updateDaily()
 	local daily = State.session and State.session.daily
 	local d = State.data
@@ -672,6 +713,7 @@ local function onHeartbeat(dt: number)
 	updateIncome()
 	updateBoosts()
 	updateEvent()
+	updateLive()
 	updateDaily()
 end
 
@@ -702,6 +744,8 @@ function HUD.init()
 	)
 	State.watch({ "boosts", "passes" }, updateBoosts)
 	State.watch({ "event", "session" }, updateEvent)
+	State.watch({ "live", "session" }, updateLive)
+	State.watch({ "live" }, updateIncome)
 	State.watch({ "daily", "session" }, updateDaily)
 	RunService.Heartbeat:Connect(onHeartbeat)
 

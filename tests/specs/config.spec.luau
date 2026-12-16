@@ -126,4 +126,44 @@ describe("Konfiguration", function()
 		end
 		expect(Monetization.StudioGrantAllPasses).toBe(false)
 	end)
+	it("Wetter-Events sind gültig und passen in ihr Zeitfenster", function()
+		local LiveEvents = require(Config.LiveEvents)
+		local S = LiveEvents.Schedule
+		local seen = {}
+		for _, e in ipairs(LiveEvents.List) do
+			expect(seen[e.id]).toBe(nil)
+			seen[e.id] = true
+			expect(#e.name > 0 and #e.effect > 0 and #e.description > 0).toBeTruthy()
+			expect(e.duration > 0 and e.duration <= S.SlotLength - S.Gap).toBeTruthy()
+			expect(e.weight >= 0).toBeTruthy()
+			for _, k in ipairs({ "coins", "luck", "power" }) do
+				local v = (e :: any)[k]
+				expect(v == nil or v >= 1).toBeTruthy()
+			end
+			expect((e.coins or 1) * (e.luck or 1) * (e.power or 1) > 1).toBeTruthy()
+			expect(string.match(e.color, "^#%x%x%x%x%x%x$") ~= nil).toBeTruthy()
+		end
+		expect(LiveEvents.ById.regen.coins).toBe(3)
+		expect(LiveEvents.ById.galaxie.luck).toBe(100)
+		expect(Rarities.ById[LiveEvents.QuietAnnounceRarity] ~= nil).toBeTruthy()
+		expect(S.Chance > 0 and S.Chance <= 1).toBeTruthy()
+	end)
+
+	it("Codes: gültiges Format, eindeutig, mit Belohnung", function()
+		local Codes = require(game:GetService("ServerScriptService").Server.Config.Codes)
+		expect(#Codes.List > 0).toBeTruthy()
+		for _, c in ipairs(Codes.List) do
+			expect(string.match(c.code, "^[A-Z0-9]+$") ~= nil).toBeTruthy()
+			expect(#c.code >= Codes.MinLength and #c.code <= Codes.MaxLength).toBeTruthy()
+			expect(Codes.ByCode[c.code]).toBe(c)
+			for id in pairs(c.rewards.boosts or {}) do
+				expect(Progression.BoostById[id] ~= nil).toBeTruthy()
+			end
+		end
+		-- Der Hinweis im Client verrät keine Codes
+		local GameConfig = require(Config.GameConfig)
+		for _, c in ipairs(Codes.List) do
+			expect(string.find(string.upper(GameConfig.Codes.Hint), c.code, 1, true)).toBe(nil)
+		end
+	end)
 end)

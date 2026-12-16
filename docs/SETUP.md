@@ -110,6 +110,24 @@ Die Kaufabwicklung (`MonetizationService`) ist idempotent:
 * `PurchaseGranted` wird erst nach erfolgreichem Speichern gemeldet.
 * Ein Gamepass-Kauf wirkt sofort, ohne dass der Spieler neu beitreten muss.
 
+### Codes und Admin-Events
+
+* **Codes:** Neue Codes in `src/server/Config/Codes.luau` eintragen und das Spiel neu
+  veröffentlichen. Den Hinweistext im Codes-Fenster (z. B. das nächste Like-Ziel) ändert man in
+  `GameConfig.Codes.Hint`. Dort darf kein Code stehen, das prüft ein Test.
+* **Wer ist Admin?**
+  * Der Ersteller des Spiels, bei einem Gruppen-Spiel der Gruppenbesitzer (Rang 255).
+  * Weitere Konten über `LiveEvents.Admin.UserIds`.
+  * In Studio ist jeder Tester Admin.
+* **Event starten:** Im Spiel auf 🛠️ **Admin** tippen, eine Dauer wählen (3 bis 30 Min.) und
+  das Event antippen. Es gilt sofort auf allen Servern. „Admin-Event beenden“ stoppt es. Danach
+  läuft wieder das automatische Wetter.
+* **Einrichtung:** Keine nötig. MessagingService und MemoryStore stehen in veröffentlichten
+  Spielen automatisch zur Verfügung. Sind sie nicht erreichbar (z. B. in Studio ohne
+  API-Zugriff), gibt es eine Warnung im Output und das Event gilt nur auf dem eigenen Server.
+* **Automatisches Wetter anpassen:** `LiveEvents.Schedule.Chance` (Häufigkeit), `weight` je
+  Event (Anteil), `duration` (Dauer). Ein Test zeigt die resultierende Häufigkeit pro Tag.
+
 ## 5. Musik und Klänge (optional)
 
 * Effekte nutzen eingebaute Roblox-Klänge (`rbxasset://sounds/...`). Eigene Klänge lassen
@@ -139,4 +157,6 @@ rojo build -o build/WirfEinEi.rbxlx  # Place-Datei bauen
 | Welt | `Config/Worlds.luau` | Biom, Farben, Musik, Freischaltbedingungen |
 | Kosmetik | `Config/Cosmetics.luau` | Slot `title`, `trail`, `eggSkin` oder `catapultSkin` |
 | Event | `Config/Events.luau` | Wochenrotation, Event-Ei und Marken |
+| Code | `src/server/Config/Codes.luau` | nur A–Z/0–9, 3–24 Zeichen; `rewards` = `gems`, `coinSeconds`/`minCoins`, `boosts`; optional `expires` (Unix-Zeit UTC) und `creator`. Danach neu veröffentlichen |
+| Wetter-Event | `Config/LiveEvents.luau` | Wirkung `coins`/`luck`/`power`, Dauer, Häufigkeit (`weight`, 0 = nur Admin), Optik `visual` (`rain`, `storm`, `rainbow`, `galaxy`, `gold`) |
 | Daten-Feld | `Logic/DataSchema.luau` → `default()` | bei Umbenennungen eine Migration `migrations[v]` ergänzen und `Version` erhöhen |

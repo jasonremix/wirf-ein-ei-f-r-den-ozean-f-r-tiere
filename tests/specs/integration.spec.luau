@@ -943,9 +943,243 @@ describe("Integration", function()
 			world:assertClean()
 		end)
 	end)
+	describe("Codes und weltweite Events", function()
+		local LiveSchedule = require(game:GetService("ReplicatedStorage").Shared.Logic.LiveSchedule)
+
+		-- Wie scenario, aber mit eigener Startzeit der virtuellen Welt
+		local function scenarioAt(name, baseTime, fn)
+			it(name, function()
+				H.reset()
+				local world = I.newWorld({ baseTime = baseTime })
+				local ok, err = xpcall(fn, function(e)
+					return tostring(e) .. "\n" .. debug.traceback(nil, 2)
+				end, world)
+				I.stopWorld(world)
+				if not ok then
+					error(err, 0)
+				end
+			end)
+		end
+
+		-- Server ohne automatisches Wetter (für eindeutige Admin-Tests)
+		local function noSchedule(server)
+			server:require("Shared.Config.LiveEvents").Schedule.Chance = 0
+		end
+
+		local function texts(server, player, kind)
+			local out = {}
+			for _, p in ipairs(server:pushes(player, kind)) do
+				table.insert(out, p.text)
+			end
+			return table.concat(out, " | ")
+		end
+
+		scenario("Code einlösen: Belohnung, nur einmal, gespeichert über Serverwechsel", function(world)
+			local a = world:startServer({ jobId = "A" })
+			local p = a:addPlayer({ userId = 5001, name = "Coder" })
+			world:advance(1)
+			local gems = profileOf(a, p).gems
+			local r = a:request(p, "RedeemCode", "  Willkommen ")
+			expect(r.ok).toBe(true)
+			expect(r.data.code).toBe("WILLKOMMEN")
+			expect(profileOf(a, p).gems).toBe(gems + 100)
+			expect(profileOf(a, p).boosts.inventory.luck).toBe(1)
+			expect(string.find(texts(a, p, "Toast"), "WILLKOMMEN", 1, true) ~= nil).toBeTruthy()
+			-- sofort gespeichert
+			expect(world.data:raw(STORE, "player_5001").data.codes.WILLKOMMEN ~= nil).toBeTruthy()
+			local again = a:request(p, "RedeemCode", "WILLKOMMEN")
+			expect(again.ok).toBe(false)
+			expect(again.err).toBe("Du hast diesen Code schon eingelöst")
+			world:advance(3)
+			local wrong = a:request(p, "RedeemCode", "FALSCH123")
+			expect(wrong.ok).toBe(false)
+			expect(wrong.err).toBe("Diesen Code gibt es nicht")
+			-- Raten wird gebremst
+			local limited = 0
+			for i = 1, 12 do
+				local x = a:request(p, "RedeemCode", "RATE" .. i)
+				if x.rate then
+					limited += 1
+				end
+			end
+			expect(limited).toBeGreaterThan(5)
+			a:removePlayer(p)
+			world:advance(1)
+			local b = world:startServer({ jobId = "B" })
+			local p2 = b:addPlayer({ userId = 5001, name = "Coder" })
+			world:advance(1)
+			expect(profileOf(b, p2).codes.WILLKOMMEN ~= nil).toBeTruthy()
+			expect(profileOf(b, p2).gems).toBe(gems + 100)
+			world:advance(3)
+			expect(b:request(p2, "RedeemCode", "willkommen").ok).toBe(false)
+			expect(b:request(p2, "RedeemCode", "ozean").ok).toBe(true)
+			world:assertClean()
+		end)
+
+		scenario("Admin-Event gilt auf allen Servern, auch auf später gestarteten", function(world)
+			world.creatorId = 777
+			local a = world:startServer({ jobId = "A", setup = noSchedule })
+			local b = world:startServer({ jobId = "B", setup = noSchedule })
+			local owner = a:addPlayer({ userId = 777, name = "Besitzer" })
+			local guest = b:addPlayer({ userId = 5101, name = "Gast" })
+			world:advance(2)
+			expect(owner:GetAttribute("Admin")).toBe(true)
+			expect(guest:GetAttribute("Admin")).toBe(false)
+
+			-- Ohne Berechtigung passiert nichts
+			local denied = b:request(guest, "AdminLiveEvent", "start", "galaxie", 600)
+			expect(denied.ok).toBe(false)
+			expect(denied.err).toBe("Keine Berechtigung")
+			world:advance(1)
+			expect(b:service("LiveEventService").info()).toBe(nil)
+			expect(ctxOf(b, guest).live).toBe(nil)
+
+			local Stats = b:require("Shared.Logic.Stats")
+			local Actions = b:require("Server.Domain.Actions")
+			local before = Stats.throwCoinMultiplier(profileOf(b, guest), Actions.stats(ctxOf(b, guest)))
+
+			local r = a:request(owner, "AdminLiveEvent", "start", "regen", 300)
+			expect(r.ok).toBe(true)
+			expect(r.data.id).toBe("regen")
+			expect(r.data.admin).toBe(true)
+			expect(r.data.endsAt - r.data.startsAt).toBe(300)
+			expect(a:lastPush(owner, "Live").id).toBe("regen")
+			world:advance(1)
+			-- anderer Server: per MessagingService übernommen
+			expect(b:lastPush(guest, "Live").id).toBe("regen")
+			expect(ctxOf(b, guest).live.coins).toBe(3)
+			local after = Stats.throwCoinMultiplier(profileOf(b, guest), Actions.stats(ctxOf(b, guest)))
+			expect(after).toBeNear(3 * before, 1e-9)
+			expect(string.find(texts(b, guest, "Announce"), "Admin-Event: Münzregen", 1, true) ~= nil).toBeTruthy()
+
+			-- später gestarteter Server holt es aus dem MemoryStore
+			local c = world:startServer({ jobId = "C", setup = noSchedule })
+			local late = c:addPlayer({ userId = 5102, name = "Spät" })
+			world:advance(1)
+			expect(c:service("LiveEventService").info().id).toBe("regen")
+			local session = c:lastPush(late, "Session")
+			expect(session.live.id).toBe("regen")
+
+			-- beenden
+			world:advance(2)
+			local stop = a:request(owner, "AdminLiveEvent", "stop")
+			expect(stop.ok).toBe(true)
+			world:advance(1)
+			expect(b:service("LiveEventService").info()).toBe(nil)
+			expect(c:service("LiveEventService").info()).toBe(nil)
+			expect(ctxOf(b, guest).live).toBe(nil)
+			expect(string.find(texts(b, guest, "Toast"), "Münzregen ist vorbei", 1, true) ~= nil).toBeTruthy()
+
+			-- endet von selbst; ungültige Eingaben werden abgefangen
+			world:advance(3)
+			expect(a:request(owner, "AdminLiveEvent", "start", "gibtsnicht", 60).ok).toBe(false)
+			world:advance(2)
+			local g = a:request(owner, "AdminLiveEvent", "start", "galaxie", 5) -- auf 60 s angehoben
+			expect(g.ok).toBe(true)
+			expect(g.data.endsAt - g.data.startsAt).toBe(60)
+			world:advance(1)
+			expect(ctxOf(b, guest).live.luck).toBe(100)
+			world:advance(61)
+			expect(b:service("LiveEventService").info()).toBe(nil)
+			expect(a:service("LiveEventService").info()).toBe(nil)
+			world:assertClean()
+		end)
+
+		scenario("ohne MessagingService gleicht der MemoryStore die Server ab", function(world)
+			world.creatorId = 777
+			world.messagingDown = true
+			local a = world:startServer({ jobId = "A", setup = noSchedule })
+			local b = world:startServer({ jobId = "B", setup = noSchedule })
+			local owner = a:addPlayer({ userId = 777, name = "Besitzer" })
+			world:advance(2)
+			expect(a:request(owner, "AdminLiveEvent", "start", "regenbogen", 600).ok).toBe(true)
+			world:advance(1)
+			expect(b:service("LiveEventService").info()).toBe(nil) -- Nachricht ging verloren
+			world:advance(31)
+			expect(b:service("LiveEventService").info().id).toBe("regenbogen")
+			world:assertClean({ "MessagingService", "Abonnieren fehlgeschlagen" })
+		end)
+
+		-- erstes automatisches Münzregen-Event nach dem Bezugspunkt suchen
+		local regenStart, regenEnd = nil, nil
+		do
+			local LiveEvents = require(game:GetService("ReplicatedStorage").Shared.Config.LiveEvents)
+			for slot = 0, 500 do
+				local e, s0, e0 = LiveSchedule.slotEvent(slot)
+				if e and e.id == "regen" then
+					regenStart, regenEnd = s0, e0
+					break
+				end
+			end
+			assert(regenStart and LiveEvents.ById.regen, "kein Münzregen im Zeitplan gefunden")
+		end
+
+		scenarioAt(
+			"automatisches Wetter: alle Server gleichzeitig, mit Ansage und Ende",
+			regenStart - 30,
+			function(world)
+				local a = world:startServer({ jobId = "A" })
+				local b = world:startServer({ jobId = "B" })
+				local pa = a:addPlayer({ userId = 5201, name = "Insel A" })
+				local pb = b:addPlayer({ userId = 5202, name = "Insel B" })
+				world:advance(5)
+				expect(a:service("LiveEventService").info()).toBe(nil)
+				world:advance(30)
+				for _, pair in ipairs({ { a, pa }, { b, pb } }) do
+					local server, player = pair[1], pair[2]
+					local info = server:service("LiveEventService").info()
+					expect(info.id).toBe("regen")
+					expect(info.admin).toBe(false)
+					expect(info.startsAt).toBe(regenStart)
+					expect(server:lastPush(player, "Live").id).toBe("regen")
+					expect(ctxOf(server, player).live.coins).toBe(3)
+					expect(string.find(texts(server, player, "Announce"), "Münzregen", 1, true) ~= nil).toBeTruthy()
+				end
+				-- neu beitretende Spieler bekommen es mit der Sitzung
+				local late = b:addPlayer({ userId = 5203, name = "Spät" })
+				world:advance(1)
+				expect(b:lastPush(late, "Session").live.id).toBe("regen")
+				world:advance(regenEnd - regenStart)
+				expect(a:service("LiveEventService").info()).toBe(nil)
+				expect(ctxOf(a, pa).live).toBe(nil)
+				expect(string.find(texts(a, pa, "Toast"), "Münzregen ist vorbei", 1, true) ~= nil).toBeTruthy()
+				world:assertClean()
+			end
+		)
+
+		scenario("Codes-Fenster gegen den echten Server", function(world)
+			local server, player, client = joinWithClient(world)
+			local Panels = client:require("UI.Panels")
+			local State = client:require("Core.State")
+			local gems = profileOf(server, player).gems
+			world:clientRun(function()
+				Panels.open("codes")
+				Panels.flushNow()
+			end)
+			local window = Panels.window("codes")
+			local input = window:FindFirstChild("CodeInput", true)
+			input.Text = "eierregen"
+			world:click(window:FindFirstChild("Redeem", true))
+			world:advance(1)
+			expect(profileOf(server, player).gems).toBe(gems + 50)
+			expect(profileOf(server, player).coins >= 1000).toBeTruthy()
+			expect(State.data.codes.EIERREGEN ~= nil).toBeTruthy()
+			expect(State.data.gems).toBe(gems + 50)
+			world:clientRun(function()
+				Panels.flushNow()
+			end)
+			expect(string.find(window:FindFirstChild("Redeemed", true).Text, "EIERREGEN", 1, true) ~= nil).toBeTruthy()
+			expect(string.find(window:FindFirstChild("Result", true).Text, "+50", 1, true) ~= nil).toBeTruthy()
+			world:assertClean()
+		end)
+	end)
+
 	describe("Oberfläche gegen den echten Server", function()
 		scenario("alle Menüs öffnen und jeden Knopf bedienen: keine ungültigen Anfragen", function(world)
+			-- Der Spieler ist Besitzer des Spiels, damit auch das Admin-Fenster echt bedient wird
+			world.creatorId = 42
 			local server, player, client = joinWithClient(world)
+			expect(player:GetAttribute("Admin")).toBe(true)
 			local partner = server:addPlayer({ userId = 778, name = "Lobbygast" })
 			local profile = grant(server, player, function(p)
 				p.coins = 1e9

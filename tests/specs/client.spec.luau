@@ -196,8 +196,22 @@ describe("Menüs", function()
 		"Trade",
 		"Leaderboards",
 		"Settings",
+		"Codes",
+		"Admin",
 	}
 	local mods = {}
+	responders.RedeemCode = function(code)
+		return { ok = true, data = { code = string.upper(code), text = "+100 💎", gems = 100 } }
+	end
+	responders.AdminLiveEvent = function(action, id, seconds)
+		if action == "stop" then
+			return { ok = true, data = nil }
+		end
+		return {
+			ok = true,
+			data = { id = id, startsAt = os.time(), endsAt = os.time() + (seconds or 600), admin = true },
+		}
+	end
 	responders.WorldInfo = function()
 		return {
 			ok = true,
@@ -741,6 +755,85 @@ describe("Controller", function()
 		expect(Chat.onIncomingMessage({ TextSource = nil, PrefixText = "System" } :: any)).toBe(nil)
 		expect(Chat.onIncomingMessage({ TextSource = { UserId = 999 }, PrefixText = "X:" } :: any)).toBe(nil)
 		H.player:SetAttribute("VIP", nil)
+	end)
+
+	it("Codes, weltweites Wetter und Admin-Knopf", function()
+		local HUD = require(Client.UI.HUD)
+		local Weather = require(Client.Controllers.Weather)
+		local Kit = require(Client.UI.Kit)
+		-- Codes einlösen (Knopf und Enter-Taste)
+		Panels.open("codes")
+		Panels.flushNow()
+		local window = Panels.window("codes") :: any
+		local input = window:FindFirstChild("CodeInput", true)
+		input.Text = "willkommen"
+		H.click(window:FindFirstChild("Redeem", true))
+		expect(lastRequest("RedeemCode").args[1]).toBe("willkommen")
+		expect(string.find(window:FindFirstChild("Result", true).Text, "+100", 1, true) ~= nil).toBeTruthy()
+		expect(input.Text).toBe("")
+		local before = #requests
+		H.fire(input, "FocusLost", true) -- leeres Feld: keine Anfrage
+		expect(#requests).toBe(before)
+		input.Text = "ozean"
+		H.fire(input, "FocusLost", true)
+		expect(lastRequest("RedeemCode").args[1]).toBe("ozean")
+		Net.dispatch("Data", { codes = { WILLKOMMEN = 1, OZEAN = 2 } })
+		Panels.flushNow()
+		expect(string.find(window:FindFirstChild("Redeemed", true).Text, "OZEAN", 1, true) ~= nil).toBeTruthy()
+		Panels.close()
+
+		-- Wetter: Anzeige, Faktoren für die Anzeige-Berechnung, Partikel
+		local now = State.now()
+		Net.dispatch("Live", { id = "regen", startsAt = now, endsAt = now + 600, admin = false })
+		HUD._tick(1.1)
+		expect(HUD.refs.livePill.Visible).toBe(true)
+		expect(string.find(HUD.refs.livePill.Text, "Münzregen", 1, true) ~= nil).toBeTruthy()
+		expect(State.statsCtx().live.coins).toBe(3)
+		local emitter = Weather.emitter() :: any
+		expect(emitter ~= nil).toBeTruthy()
+		expect(#emitter:GetChildren()).toBe(2)
+		expect(game:GetService("Lighting"):FindFirstChild("WeatherGrade") ~= nil).toBeTruthy()
+		Net.dispatch("Live", { id = "galaxie", startsAt = now, endsAt = now + 300, admin = true })
+		expect(State.statsCtx().live.luck).toBe(100)
+		expect(Weather.current).toBe("galaxy|" .. tostring(State.data.settings.lowGraphics == true))
+		step(0.2)
+		expect(Weather.emitter() ~= emitter).toBeTruthy()
+		-- abgelaufen: verschwindet auch ohne neue Server-Nachricht
+		Net.dispatch("Live", { id = "galaxie", startsAt = now - 400, endsAt = now - 1, admin = true })
+		step(1.2)
+		expect(Weather.emitter()).toBe(nil)
+		expect(HUD.refs.livePill.Visible).toBe(false)
+		expect(State.statsCtx().live).toBe(nil)
+
+		-- Admin-Knopf nur für Admins; Fenster startet und beendet Events
+		-- (die Testumgebung feuert das Änderungssignal nicht selbst, Roblox schon)
+		H.player:SetAttribute("Admin", nil)
+		H.fire(H.player, "Attr:Admin")
+		expect(HUD.refs.menu.admin.Visible).toBe(false)
+		H.player:SetAttribute("Admin", true)
+		H.fire(H.player, "Attr:Admin")
+		expect(HUD.refs.menu.admin.Visible).toBe(true)
+		Panels.open("admin")
+		Panels.flushNow()
+		local admin = Panels.window("admin") :: any
+		H.click(admin:FindFirstChild("Dur5", true))
+		H.click(admin:FindFirstChild("Start_regenbogen", true))
+		local req = lastRequest("AdminLiveEvent")
+		expect(req.args[1]).toBe("start")
+		expect(req.args[2]).toBe("regenbogen")
+		expect(req.args[3]).toBe(300)
+		expect(State.activeLive().id).toBe("regenbogen")
+		Panels.flushNow()
+		expect(string.find(admin:FindFirstChild("Status", true).Text, "Regenbogen", 1, true) ~= nil).toBeTruthy()
+		H.click(admin:FindFirstChild("Stop", true))
+		expect(lastRequest("AdminLiveEvent").args[1]).toBe("stop")
+		expect(State.activeLive()).toBe(nil)
+		Panels.close()
+		H.player:SetAttribute("Admin", nil)
+		H.fire(H.player, "Attr:Admin")
+		expect(HUD.refs.menu.admin.Visible).toBe(false)
+		expect(Kit ~= nil).toBeTruthy()
+		expectNoErrors()
 	end)
 
 	it("Animationsplaner räumt fertige Abläufe ab", function()

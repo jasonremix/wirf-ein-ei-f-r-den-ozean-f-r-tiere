@@ -338,6 +338,7 @@ function DataService.ctx(player: Player): any
 		passes = Reg.MonetizationService.passes(player),
 		eventBonus = if event then event.coinBonus else 0,
 		activeEvent = if event then event.id else nil,
+		live = Reg.LiveEventService.multipliers(),
 		rng = p and p.rng or RNG.new(),
 		dirty = function(key: string)
 			DataService.markDirty(player, key)

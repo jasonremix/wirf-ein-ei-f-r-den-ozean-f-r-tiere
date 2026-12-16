@@ -35,22 +35,26 @@ müssen einmal von Hand geprüft werden:
 * **Käufe:** Je einen Gamepass und ein Produkt mit echten IDs in Studio testen (Testkäufe sind
   kostenlos). Im Live-Spiel mit einem zweiten Konto testen, denn das Ersteller-Konto besitzt alle
   Gamepässe automatisch.
+* **Admin-Events über mehrere Server:** Einmal ein Admin-Event starten, während ein zweites Konto
+  auf einem anderen Server ist. Es sollte dort innerhalb weniger Sekunden erscheinen, spätestens
+  nach 30 s. Die Testumgebung bildet MessagingService und MemoryStore nach, nicht die echten
+  Dienste.
 
 ## 3. Bewusste Grenzen
 
 * **Handel nur auf demselben Server.** Serverübergreifender Handel bräuchte MessagingService
   und eine zweite Sperre. Das ist bewusst nicht umgesetzt, weil es Dupe-Risiken bringt.
-* **Kein freier Texteingang.** Es gibt keine Textfelder (Namen von Tieren, Chat-Nachrichten
-  usw.), deshalb braucht es keine TextService-Filterung. Wer später Text einbaut, muss ihn
-  filtern.
+* **Kaum freier Texteingang.** Das einzige Textfeld ist die Code-Eingabe. Der Text wird nur
+  vom Server mit der Code-Liste verglichen und niemandem angezeigt, deshalb braucht es keine
+  TextService-Filterung. Wer später Text einbaut, den andere sehen, muss ihn filtern.
 * **Nur Deutsch.** Alle Texte stehen direkt im Code bzw. in der Konfiguration, es gibt keine
   Lokalisierungstabellen.
 * **Prozedurale Modelle.** Tiere, Katapulte, Gebäude und Welten bestehen aus Parts, es gibt keine
   Meshes und keine hochgeladenen Animationen. Musik ist ein Sequenzer pro Welt; eigene Musik ist
   optional (`music.assetId`).
 * **Bestenlisten sind nicht live.** Sie werden alle 120 s neu gelesen.
-* **Events rotieren wöchentlich aus der Konfiguration.** Es gibt kein Live-Ops-Werkzeug, um sie
-  ohne Update zu ändern.
+* **Wochen-Events rotieren aus der Konfiguration.** Live und ohne Update steuerbar sind nur die
+  Wetter-/Admin-Events (Admin-Fenster). Neue Codes brauchen eine neue Version.
 * **Übernahme verwaister Sitzungen nach 75 s.** Wenn ein alter Server nicht mehr antwortet,
   übernimmt der neue nach `GameConfig.SessionForceSteal` Sekunden. Im schlimmsten Fall geht so
   höchstens der Fortschritt seit dem letzten Autosave (60 s) verloren, aber nichts wird

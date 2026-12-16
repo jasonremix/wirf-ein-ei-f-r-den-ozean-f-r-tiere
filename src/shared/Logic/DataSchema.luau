@@ -75,6 +75,7 @@ function DataSchema.default(): { [string]: any }
 			equipped = table.clone(Cosmetics.Defaults),
 		},
 		events = {},
+		codes = {}, -- eingelöste Codes: CODE -> Zeitpunkt
 		receipts = {},
 		likesGiven = {},
 		visitsGiven = {},
@@ -154,6 +155,7 @@ local DYNAMIC = {
 	active = true,
 	inventory = true,
 	events = true,
+	codes = true,
 	receipts = true,
 	likesGiven = true,
 	visitsGiven = true,

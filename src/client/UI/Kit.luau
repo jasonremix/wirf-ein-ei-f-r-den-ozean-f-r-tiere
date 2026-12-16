@@ -364,6 +364,32 @@ function Kit.iconButton(
 	return b
 end
 
+-- Eingabefeld (z. B. für Codes). Text wird nicht an andere Spieler gezeigt.
+function Kit.textBox(parent: Instance?, o: { [string]: any }?): TextBox
+	local opts = o or {}
+	local box = Kit.new("TextBox", {
+		Name = opts.name or "Input",
+		Text = "",
+		PlaceholderText = opts.placeholder or "",
+		PlaceholderColor3 = C.inkSoft,
+		ClearTextOnFocus = false,
+		Size = opts.size or UDim2.fromOffset(300, 54),
+		Position = opts.pos or UDim2.new(),
+		AnchorPoint = opts.anchor or Vector2.zero,
+		BackgroundColor3 = C.card,
+		BorderSizePixel = 0,
+		TextColor3 = C.ink,
+		Font = Theme.Font,
+		TextSize = opts.textSize or 24,
+		TextWrapped = false,
+		ClipsDescendants = true,
+		LayoutOrder = opts.order or 0,
+	}, parent)
+	Kit.corner(box, 12)
+	Kit.stroke(box, C.outline, 3)
+	return box
+end
+
 -- Kleiner roter Hinweis-Punkt (z. B. "Belohnung verfügbar")
 function Kit.badge(parent: Instance, text: string?): Frame
 	local f = Kit.frame(parent, {

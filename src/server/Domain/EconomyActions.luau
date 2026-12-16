@@ -328,6 +328,7 @@ function EconomyActions.computeOffline(profile: any, ctx: Actions.Ctx): (number,
 	local offlineCtx = Actions.stats(ctx)
 	offlineCtx.now = 0 -- Tränke zählen offline nicht
 	offlineCtx.eventBonus = 0
+	offlineCtx.live = nil -- Wetter-Events zählen offline nicht
 	local capped = math.min(elapsed, Stats.offlineHours(profile, offlineCtx) * 3600)
 	local amount =
 		math.floor(Stats.incomePerSecond(profile, offlineCtx) * capped * Stats.offlineRate(profile, offlineCtx))

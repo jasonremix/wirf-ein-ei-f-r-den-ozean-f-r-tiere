@@ -15,14 +15,23 @@ local Formulas = require(script.Parent.Formulas)
 
 local Stats = {}
 
+-- live: Faktoren des gerade laufenden weltweiten Wetter-/Admin-Events (nil = keins)
+export type Live = { coins: number, luck: number, power: number }
+
 export type Context = {
 	passes: { [string]: boolean },
 	now: number,
 	eventBonus: number,
+	live: Live?,
 }
 
-function Stats.context(passes: { [string]: boolean }?, now: number?, eventBonus: number?): Context
-	return { passes = passes or {}, now = now or os.time(), eventBonus = eventBonus or 0 }
+function Stats.context(passes: { [string]: boolean }?, now: number?, eventBonus: number?, live: Live?): Context
+	return { passes = passes or {}, now = now or os.time(), eventBonus = eventBonus or 0, live = live }
+end
+
+-- Kontext ohne zeitlich begrenzte Wirkungen des Wetters (für feste Belohnungen wie Codes und Käufe)
+function Stats.withoutLive(ctx: Context): Context
+	return { passes = ctx.passes, now = ctx.now, eventBonus = ctx.eventBonus, live = nil }
 end
 
 function Stats.perk(profile: any, perkId: string): number
@@ -113,6 +122,9 @@ local function globalCoinMult(profile: any, ctx: Context): number
 		m *= Progression.BoostById.coins.multiplier
 	end
 	m *= 1 + ctx.eventBonus
+	if ctx.live then
+		m *= ctx.live.coins
+	end
 	return m
 end
 
@@ -143,6 +155,9 @@ function Stats.luck(profile: any, ctx: Context): number
 	if Stats.boostActive(profile, "luck", ctx.now) then
 		l *= Progression.BoostById.luck.multiplier
 	end
+	if ctx.live then
+		l *= ctx.live.luck
+	end
 	return l
 end
 
@@ -153,6 +168,9 @@ function Stats.launchSpeed(profile: any, ctx: Context): number
 	s *= 1 + Stats.perk(profile, "power") * Progression.PerkById.power.perLevel
 	if Stats.boostActive(profile, "power", ctx.now) then
 		s *= Progression.BoostById.power.multiplier
+	end
+	if ctx.live then
+		s *= ctx.live.power
 	end
 	return s
 end

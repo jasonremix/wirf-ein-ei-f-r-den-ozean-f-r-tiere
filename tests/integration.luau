@@ -915,6 +915,66 @@ local function makeServerServices(world, server)
 	s.Debris = { AddItem = function() end }
 	s.TweenService = H.services.TweenService
 	s.SoundService = Instance.new("SoundService")
+	-- MessagingService: Nachrichten gehen (leicht verzögert) an alle laufenden Server der Welt
+	s.MessagingService = {
+		PublishAsync = function(_, topic, data)
+			if world.messagingDown then
+				error("MessagingService: Dienst nicht erreichbar", 0)
+			end
+			local payload = strictCopy(data, "store", "PublishAsync")
+			for _, sub in ipairs(table.clone(world.subscriptions[topic] or {})) do
+				if not sub.server.dead and not sub.disconnected then
+					local th = world.scheduler:newThread(sub.server, function()
+						sub.fn({ Data = deepCopy(payload), Sent = world.scheduler:time() })
+					end)
+					world.scheduler:schedule(world.scheduler.now + world.messagingDelay, th, nil)
+				end
+			end
+			world.published += 1
+		end,
+		SubscribeAsync = function(_, topic, fn)
+			if world.messagingDown then
+				error("MessagingService: Dienst nicht erreichbar", 0)
+			end
+			world.subscriptions[topic] = world.subscriptions[topic] or {}
+			local entry = { server = server, fn = fn, disconnected = false }
+			table.insert(world.subscriptions[topic], entry)
+			return {
+				Disconnect = function()
+					entry.disconnected = true
+				end,
+			}
+		end,
+	}
+	-- MemoryStoreService: gemeinsamer, flüchtiger Speicher aller Server (mit Ablaufzeit)
+	s.MemoryStoreService = {
+		GetSortedMap = function(_, mapName)
+			local map = {}
+			function map.SetAsync(_, key, value, ttl)
+				if world.memoryDown then
+					error("MemoryStoreService: Dienst nicht erreichbar", 0)
+				end
+				assert(type(ttl) == "number" and ttl > 0 and ttl <= 3888000, "MemoryStore: ungültige Ablaufzeit")
+				world.memory[mapName .. "/" .. key] =
+					{ value = strictCopy(value, "store", "MemoryStore"), expires = world.scheduler:time() + ttl }
+				return true
+			end
+			function map.GetAsync(_, key)
+				if world.memoryDown then
+					error("MemoryStoreService: Dienst nicht erreichbar", 0)
+				end
+				local e = world.memory[mapName .. "/" .. key]
+				if e and e.expires > world.scheduler:time() then
+					return deepCopy(e.value)
+				end
+				return nil
+			end
+			function map.RemoveAsync(_, key)
+				world.memory[mapName .. "/" .. key] = nil
+			end
+			return map
+		end,
+	}
 	return s
 end
 
@@ -938,6 +998,13 @@ function I.newWorld(opts)
 		verbose = opts.verbose == true,
 		studio = false,
 		client = nil,
+		creatorId = opts.creatorId or 0,
+		subscriptions = {},
+		messagingDelay = 0.2,
+		messagingDown = false,
+		memoryDown = false,
+		memory = {},
+		published = 0,
 	}
 	activeWorld = world
 
@@ -1058,6 +1125,8 @@ function I.newWorld(opts)
 			JobId = server.jobId,
 			PlaceId = 0,
 			PlaceVersion = 1,
+			CreatorId = sopts.creatorId or self.creatorId,
+			CreatorType = Enum.CreatorType.User,
 			GetService = function(_, name)
 				local svc = services[name]
 				if svc == nil then

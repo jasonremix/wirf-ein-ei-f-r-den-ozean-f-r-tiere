@@ -598,3 +598,94 @@ describe("Handel", function()
 		expect(got.station).toBe(nil)
 	end)
 end)
+
+describe("Codes", function()
+	local CodeActions = require(Domain.CodeActions)
+	local Format = require(Shared.Logic.Format)
+	local Codes = {
+		MinLength = 3,
+		MaxLength = 24,
+		ByCode = {
+			WILLKOMMEN = { code = "WILLKOMMEN", rewards = { gems = 100, boosts = { luck = 1 } } },
+			MUENZEN = { code = "MUENZEN", rewards = { coinSeconds = 600, minCoins = 1000 } },
+			ALT = { code = "ALT", rewards = { gems = 5 }, expires = 1800000000 },
+			STAR = { code = "STAR", rewards = { gems = 10 }, creator = "Sternchen" },
+		},
+	}
+
+	it("vereinheitlicht die Eingabe", function()
+		expect(CodeActions.normalize(" will-kommen ", 3, 24)).toBe("WILLKOMMEN")
+		expect(CodeActions.normalize("Will_Kommen", 3, 24)).toBe("WILLKOMMEN")
+		expect(CodeActions.normalize("ab", 3, 24)).toBe(nil)
+		expect(CodeActions.normalize("<script>", 3, 24)).toBe(nil)
+		expect(CodeActions.normalize("ÄÖÜ123", 3, 24)).toBe(nil)
+		expect(CodeActions.normalize(string.rep("A", 25), 3, 24)).toBe(nil)
+		expect(CodeActions.normalize(123, 3, 24)).toBe(nil)
+		expect(CodeActions.normalize(nil, 3, 24)).toBe(nil)
+	end)
+
+	it("löst einen Code genau einmal ein", function()
+		local p, ctx = DataSchema.default(), makeCtx()
+		local gems = p.gems
+		local ok, err, data = CodeActions.redeem(p, ctx, "willkommen", Codes)
+		expect(ok).toBe(true)
+		expect(err).toBe(nil)
+		expect(p.gems).toBe(gems + 100)
+		expect(p.boosts.inventory.luck).toBe(1)
+		expect(p.codes.WILLKOMMEN).toBe(ctx.now)
+		expect(ctx.dirtyKeys.codes and ctx.dirtyKeys.gems and ctx.dirtyKeys.boosts).toBeTruthy()
+		expect(data.code).toBe("WILLKOMMEN")
+		expect(CodeActions.describe(data, Format.number)).toBe("+100 💎, 1× 🍀 Glückstrank")
+		local ok2, err2 = CodeActions.redeem(p, ctx, "WILLKOMMEN", Codes)
+		expect(ok2).toBe(false)
+		expect(err2).toBe("Du hast diesen Code schon eingelöst")
+		expect(p.gems).toBe(gems + 100)
+		expect(p.boosts.inventory.luck).toBe(1)
+	end)
+
+	it("lehnt unbekannte, ungültige und abgelaufene Codes ab", function()
+		local p = DataSchema.default()
+		local gems = p.gems
+		local ok, err = CodeActions.redeem(p, makeCtx(), "GIBTSNICHT", Codes)
+		expect(ok).toBe(false)
+		expect(err).toBe("Diesen Code gibt es nicht")
+		ok, err = CodeActions.redeem(p, makeCtx(), "!!", Codes)
+		expect(ok).toBe(false)
+		expect(err).toBe("Bitte gib einen gültigen Code ein")
+		ok = CodeActions.redeem(p, makeCtx({ now = 1799999999 }), "alt", Codes)
+		expect(ok).toBe(true)
+		local q = DataSchema.default()
+		ok, err = CodeActions.redeem(q, makeCtx({ now = 1800000000 }), "alt", Codes)
+		expect(ok).toBe(false)
+		expect(err).toBe("Dieser Code ist abgelaufen")
+		expect(q.gems).toBe(gems)
+		expect(q.codes.ALT).toBe(nil)
+	end)
+
+	it("Münz-Codes richten sich nach dem Fortschritt, nicht nach dem Wetter", function()
+		local p = DataSchema.default()
+		local ok, _, data = CodeActions.redeem(p, makeCtx(), "muenzen", Codes)
+		expect(ok).toBe(true)
+		expect(data.coins).toBe(1000) -- Mindestbetrag für neue Spieler
+		expect(p.coins).toBe(1000)
+		local rich = DataSchema.default()
+		rich.stats.bestDistance = 5000
+		local ctx = makeCtx()
+		ctx.live = { coins = 3, luck = 1, power = 1 }
+		local _, _, d2 = CodeActions.redeem(rich, ctx, "muenzen", Codes)
+		expect(d2.coins).toBe(math.floor(5000 * 10 / 60 * 600))
+		local _, _, d3 = CodeActions.redeem(DataSchema.default(), makeCtx(), "star", Codes)
+		expect(d3.creator).toBe("Sternchen")
+	end)
+
+	it("echte Code-Liste lässt sich einlösen", function()
+		local RealCodes = require(game:GetService("ServerScriptService").Server.Config.Codes)
+		for _, c in ipairs(RealCodes.List) do
+			local p = DataSchema.default()
+			local ctx = makeCtx({ now = 1790000000 })
+			local ok, err = CodeActions.redeem(p, ctx, string.lower(c.code), RealCodes)
+			expect(ok).toBe(true)
+			expect(err).toBe(nil)
+		end
+	end)
+end)

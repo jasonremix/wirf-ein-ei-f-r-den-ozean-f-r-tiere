@@ -159,6 +159,7 @@ function PlayerService.sendSession(player: Player)
 	Reg.Network.push(player, "Session", {
 		plot = Reg.IslandService.plotOf(player),
 		event = Reg.EventService.info(),
+		live = Reg.LiveEventService.info(),
 		daily = { available = available, day = day, wait = wait },
 		serverTime = os.time(),
 		mockData = Reg.DataService.isMock(),

@@ -128,6 +128,42 @@ umgesetzt, über die Oberfläche bedienbar und durch Tests abgedeckt (siehe TEST
 * **Rebirth:** Setzt Münzen, Upgrades und normale Eier zurück. Tiere, Welten, Insel und Gems
   bleiben. Pro Rebirth gibt es +50 % Münzen und Rebirth-Punkte für 7 dauerhafte Perks.
 * **Tränke:** Münzen ×2, Glück ×2, Kraft ×1,25; zeitlich begrenzt, bis zu 4 h im Voraus stapelbar.
+* **Codes** (Menü 🎟️):
+  * Spieler geben einen Code ein, der Server prüft ihn (`RedeemCode`).
+  * Jeder Code gilt pro Spieler einmal und wird sofort gespeichert (`profile.codes`).
+  * Optional gibt es ein Ablaufdatum und einen Creator-Namen.
+  * Belohnungen: Gems, Münzpaket (richtet sich nach Einkommen und Bestweite, ohne
+    Wetter-Faktoren) und Tränke.
+  * Die Liste steht nur auf dem Server (`src/server/Config/Codes.luau`), Spieler können
+    unveröffentlichte Codes also nicht auslesen.
+  * Groß-/Kleinschreibung, Leerzeichen und Bindestriche spielen keine Rolle.
+  * Gegen Raten hilft eine Ratenbegrenzung.
+  * Start-Codes: `WILLKOMMEN`, `EIERREGEN`, `OZEAN`, `GALAXIE` und `WINTER2026` (gilt bis
+    8.1.2027).
+* **Weltweites Wetter und Admin-Events** (`Config/LiveEvents.luau`, `LiveEventService`):
+
+  | Event | Wirkung | Dauer | automatisch |
+  |---|---|---|---|
+  | 🌧️ Münzregen | Münzen ×3 | 10 Min. | ca. 6× pro Tag |
+  | 🌪️ Rückenwind-Sturm | Wurfkraft +25 % | 8 Min. | ca. 3,6× pro Tag |
+  | 🌈 Regenbogen | Glück ×5 | 8 Min. | ca. 3,7× pro Tag |
+  | 🌌 Galaxie-Nacht | Glück ×100 | 5 Min. | ca. 1× pro Tag |
+  | ✨ Goldrausch | Münzen ×10 | 5 Min. | nur per Admin |
+
+  * **Zeitplan:** Pro Stunde gibt es mit 60 % Chance ein Event zu einer zufälligen Minute. Es
+    wird aus der UTC-Zeit berechnet, deshalb haben alle Server ohne Absprache dasselbe Wetter.
+  * **Admin-Events:** Der Ersteller des Spiels bekommt im Menü den Knopf 🛠️ Admin. Damit
+    startet er jedes Event für 3 bis 30 Minuten oder beendet es. Weitergegeben wird das per
+    MessagingService an alle Server und zusätzlich über den MemoryStore. So übernehmen auch
+    neu startende Server das Event, und verpasste Nachrichten werden alle 30 s nachgeholt.
+    Ein Admin-Event hat Vorrang vor dem Zeitplan.
+  * **Wirkung:** Auf alle Würfe und das Tiereinkommen. Nicht auf Offline-Einnahmen, Käufe und
+    Codes.
+  * **Darstellung:** Ansage beim Start, Anzeige mit Restzeit, Partikel (Regen, Böen,
+    Regenbogen-Funken, Sterne, Gold) und eine Farbtönung. „Wenig Grafik“ reduziert die
+    Partikel.
+  * **Ansagen bei viel Glück:** Ab Glück ×10 werden nur noch geheime Tiere allen angesagt,
+    damit die Ansagen nicht überlaufen.
 * **Kosmetik:** 29 Gegenstände in 4 Slots: Titel, Flugspur, Ei-Skin, Katapult-Skin.
   Freischaltung über Erfolge (Level, Würfe, Weite, Schlüpfe, Rebirths, Handel), Gems,
   Events oder VIP.

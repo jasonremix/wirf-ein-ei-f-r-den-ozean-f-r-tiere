@@ -7,6 +7,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Events = require(Shared.Config.Events)
+local LiveEvents = require(Shared.Config.LiveEvents)
+local LiveSchedule = require(Shared.Logic.LiveSchedule)
 local Stats = require(Shared.Logic.Stats)
 local Signal = require(script.Parent.Signal)
 
@@ -16,6 +18,7 @@ State.data = nil :: any
 State.passes = {} :: { [string]: boolean }
 State.session = {} :: any
 State.event = nil :: any -- { id, endsAt }
+State.live = nil :: any -- weltweites Wetter-/Admin-Event { id, startsAt, endsAt, admin }
 State.leaderboards = {} :: { any }
 State.loaded = false
 State.mockData = false
@@ -83,10 +86,12 @@ function State.applySession(session: any)
 		State.serverOffset = session.serverTime - os.time()
 	end
 	State.event = session.event
+	State.live = session.live
 	State.plot = session.plot
 	State.mockData = session.mockData == true
 	fire("session")
 	fire("event")
+	fire("live")
 end
 
 function State.setPasses(passes: any)
@@ -97,6 +102,20 @@ end
 function State.setEvent(info: any)
 	State.event = info
 	fire("event")
+end
+
+function State.setLive(info: any)
+	State.live = if type(info) == "table" then info else nil
+	fire("live")
+end
+
+-- Aktives Wetter-/Admin-Event (Konfiguration) oder nil
+function State.activeLive(): any
+	local info = State.live
+	if not info or not info.endsAt or info.endsAt <= State.now() then
+		return nil
+	end
+	return LiveEvents.ById[info.id]
 end
 
 function State.setLeaderboards(snapshot: any)
@@ -118,7 +137,12 @@ end
 
 function State.statsCtx(): any
 	local e = State.activeEvent()
-	return Stats.context(State.passes, State.now(), if e then e.coinBonus else 0)
+	return Stats.context(
+		State.passes,
+		State.now(),
+		if e then e.coinBonus else 0,
+		LiveSchedule.multipliers(State.activeLive())
+	)
 end
 
 function State.has(passKey: string): boolean

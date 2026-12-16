@@ -1,6 +1,6 @@
 # Testprotokoll
 
-Stand: 16.12.2026. Letzter vollständiger Lauf: **8 Spec-Dateien, 156 bestanden, 0
+Stand: 16.12.2026. Letzter vollständiger Lauf: **8 Spec-Dateien, 174 bestanden, 0
 fehlgeschlagen** (ca. 50 s). selene: 0 Fehler, 0 Warnungen. StyLua: sauber. Rojo-Build:
 erfolgreich.
 
@@ -20,14 +20,14 @@ Der Testläufer endet mit Exit-Code 1, wenn ein Test fehlschlägt.
 
 | Datei | Tests | Ebene | Inhalt |
 |---|---:|---|---|
-| `logic.spec.luau` | 33 | Einheit | Ballistik, Formeln, Formatierung, Zufall, Raster, Layout, Datenschema und Migration, Wertebereiche |
-| `config.spec.luau` | 14 | Einheit | Konsistenz der Konfiguration: 7+ Seltenheiten, 6 Welten in Reihenfolge, gültige Tiere, jedes Welt-Tier aus einem Ei erhältlich, Ei-Chancen ergeben je 100 %, Event-Verweise, Kosten steigen, 7 Tagesbelohnungen, alle Gamepass- und Produkt-IDs eingetragen und eindeutig |
-| `domain.spec.luau` | 48 | Domäne | Wurf, Schlüpfen, Tiere, Insel, Wirtschaft und Handel als reine Funktionen auf Profilen |
+| `logic.spec.luau` | 38 | Einheit | Ballistik, Formeln, Formatierung, Zufall, Raster, Layout, Datenschema und Migration, Wertebereiche, Wetter-Zeitplan (gleichverteilt, nie überlappend, Häufigkeit) und Wetter-Faktoren |
+| `config.spec.luau` | 16 | Einheit | Konsistenz der Konfiguration: 7+ Seltenheiten, 6 Welten in Reihenfolge, gültige Tiere, jedes Welt-Tier aus einem Ei erhältlich, Ei-Chancen ergeben je 100 %, Event-Verweise, Kosten steigen, 7 Tagesbelohnungen, alle Gamepass- und Produkt-IDs eingetragen und eindeutig, Wetter-Events gültig, Codes gültig und nicht im Client-Hinweis verraten |
+| `domain.spec.luau` | 53 | Domäne | Wurf, Schlüpfen, Tiere, Insel, Wirtschaft, Handel und Codes (Eingabe, einmalig, abgelaufen, Münzwert ohne Wetter) als reine Funktionen auf Profilen |
 | `balance.spec.luau` | 2 | Balancing | Jede Weltschwelle ist mit dem besten Katapult der Vorwelt erreichbar; ein neues Katapult ist nicht übermäßig stärker als das alte mit halben Upgrades |
 | `zz_progression.spec.luau` | 1 | Balancing | Simulierter Spieler über 160 h: Welten in Reihenfolge, Galaxie zwischen 10 h und 60 h |
 | `visual.spec.luau` | 10 | Modelle | Alle Tiere in allen Entwicklungsstufen, Eier mit Skins, Katapulte, Gebäude, Dekorationen, Requisiten und die sechs Welten werden gebaut; Insel synchronisiert Änderungen inkrementell |
-| `client.spec.luau` | 21 | Client | Client-Kern, Oberfläche, alle Menüs und Controller headless; jeder Knopf wird bedient; VIP-Chat-Tag |
-| `integration.spec.luau` | 27 | Integration | Echter Server und echter Client in einer simulierten Roblox-Welt (siehe unten) |
+| `client.spec.luau` | 22 | Client | Client-Kern, Oberfläche, alle Menüs und Controller headless; jeder Knopf wird bedient; VIP-Chat-Tag; Codes-Fenster, Wetter-Anzeige und -Partikel, Admin-Knopf nur für Admins |
+| `integration.spec.luau` | 32 | Integration | Echter Server und echter Client in einer simulierten Roblox-Welt (siehe unten) |
 
 Die Lune-Roblox-Bibliothek prüft dabei Klassen, Eigenschaftsnamen und Enums gegen die echte
 Reflexionsdatenbank. Tippfehler in Eigenschaften fallen also auf.
@@ -60,7 +60,8 @@ Reflexionsdatenbank. Tippfehler in Eigenschaften fallen also auf.
 | Sicherheit | ungültige Argumente, unbekannte Aktionen, Ratenbegrenzung · Anfrage-Flut führt zum Kick · Geschwindigkeits-Hack wird zurückgesetzt |
 | Mehrspieler | Würfe anderer Spieler und Rettung aus dem Wasser kommen beim Client an |
 | Bestenlisten | Rekordwürfe landen in der globalen Bestenliste |
-| Oberfläche | alle Menüs öffnen und jeden Knopf bedienen (228 Klicks, rund 37 Aktionsarten): keine ungültige Anfrage, kein Serverfehler, keine Sicherheitsmeldung, danach erfolgreiches Speichern |
+| Codes und weltweite Events | Code einlösen: Belohnung, nur einmal, sofort gespeichert, gilt nach Serverwechsel weiter, Raten wird gebremst · Admin-Event: nur der Besitzer darf, erreicht andere Server per MessagingService, später gestartete Server über den MemoryStore, Münzen ×3 wirken, Beenden und Ablauf · ohne MessagingService gleicht der MemoryStore nach spätestens 30 s ab · automatisches Wetter startet auf allen Servern gleichzeitig, mit Ansage und Ende · Codes-Fenster gegen den echten Server |
+| Oberfläche | alle Menüs (auch Codes und Admin, Spieler ist Besitzer) öffnen und jeden Knopf bedienen (228 Klicks, rund 37 Aktionsarten): keine ungültige Anfrage, kein Serverfehler, keine Sicherheitsmeldung, danach erfolgreiches Speichern |
 
 ## In Phase 6 gefundene und behobene Fehler
 

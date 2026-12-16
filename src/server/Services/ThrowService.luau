@@ -13,6 +13,7 @@ local GameConfig = require(Shared.Config.GameConfig)
 local Eggs = require(Shared.Config.Eggs)
 local Animals = require(Shared.Config.Animals)
 local Rarities = require(Shared.Config.Rarities)
+local LiveEvents = require(Shared.Config.LiveEvents)
 local Formulas = require(Shared.Logic.Formulas)
 local Format = require(Shared.Logic.Format)
 local Ballistics = require(Shared.Logic.Ballistics)
@@ -163,7 +164,12 @@ local function release(player: Player, angle: number, clientElapsed: number): (b
 	-- Ankündigung seltener Funde
 	local animal = Animals.ById[result.hatch.animal]
 	local rarity = Rarities.ById[animal.rarity]
-	if rarity.announce then
+	-- Bei starken Glücks-Events nur noch die seltensten Funde ansagen (sonst laufen die Ansagen über)
+	local live = Reg.LiveEventService.multipliers()
+	local quiet = live ~= nil
+		and live.luck >= LiveEvents.QuietAnnounceLuck
+		and rarity.order < Rarities.ById[LiveEvents.QuietAnnounceRarity].order
+	if rarity.announce and not quiet then
 		task.delay(visualTime, function()
 			Reg.Network.pushAll("Announce", {
 				text = string.format(

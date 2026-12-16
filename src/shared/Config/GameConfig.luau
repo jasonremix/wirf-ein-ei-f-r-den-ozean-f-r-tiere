@@ -113,4 +113,11 @@ GameConfig.Leaderboard = {
 	TopCount = 50,
 }
 
+-- Codes (die Codes selbst stehen nur auf dem Server: src/server/Config/Codes.luau)
+GameConfig.Codes = {
+	MaxLength = 24,
+	-- Hinweis im Codes-Fenster, z. B. das nächste Like-Ziel
+	Hint = "Neue Codes gibt es bei Like-Zielen 👍 und mit jedem Update. Like das Spiel, dann geht es schneller!",
+}
+
 return GameConfig

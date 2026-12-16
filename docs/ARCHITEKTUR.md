@@ -63,7 +63,7 @@ hochgeladenen Assets und keine manuell gebauten Teile in Studio.
 Die Services werden in fester Reihenfolge geladen. Danach laufen in derselben Reihenfolge
 `Init(registry)` und anschließend `Start()`. Jeder Schritt steht in einem `pcall`.
 
-`Network → EventService → MonetizationService → DataService → SecurityService → WorldService →
+`Network → EventService → LiveEventService → MonetizationService → DataService → SecurityService → WorldService →
 IslandService → ThrowService → InventoryService → EconomyService → TradeService →
 LeaderboardService → PlayerService`
 

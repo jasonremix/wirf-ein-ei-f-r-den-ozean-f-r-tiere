@@ -7,6 +7,7 @@ local Services = script.Parent.Services
 local ORDER = {
 	"Network",
 	"EventService",
+	"LiveEventService",
 	"MonetizationService",
 	"DataService",
 	"SecurityService",

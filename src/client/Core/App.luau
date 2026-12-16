@@ -32,6 +32,7 @@ local Prompts = require(Controllers.Prompts)
 local PetFollow = require(Controllers.Pets)
 local Build = require(Controllers.Build)
 local ChatTags = require(Controllers.Chat)
+local Weather = require(Controllers.Weather)
 
 local C = Theme.Colors
 
@@ -52,6 +53,8 @@ local PANELS = {
 	"Trade",
 	"Leaderboards",
 	"Settings",
+	"Codes",
+	"Admin",
 }
 
 -- Willkommen zurück: Offline-Einnahmen einsammeln (optional verdoppeln gegen Gems)
@@ -138,6 +141,14 @@ function App.wire()
 			Notify.announce("🎉 Neues Event: " .. e.name .. "!", e.color)
 		end
 	end)
+	Net.on("Live", function(info)
+		local before = State.live and State.live.id
+		State.setLive(info)
+		local e = State.activeLive()
+		if e and e.id ~= before then
+			Sound.jingle({ 0, 4, 7, 12 }, 0.12, 0.35)
+		end
+	end)
 	Net.on("Leaderboards", State.setLeaderboards)
 	Net.on("Toast", function(p)
 		if type(p) == "table" and type(p.text) == "string" then
@@ -213,6 +224,7 @@ function App.start()
 	PetFollow.init()
 	Build.init()
 	ChatTags.init()
+	Weather.init()
 	IslandPanel.startBuild = function(kind: string, id: string, itemId: string?)
 		Panels.close()
 		Build.start(kind, id, itemId)

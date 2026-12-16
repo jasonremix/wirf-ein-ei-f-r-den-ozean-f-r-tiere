@@ -22,6 +22,12 @@ passiv Münzen und arbeitest dich durch sechs Welten bis in den Galaxie-Ozean.
   Dupes und Exploits.
 * **Extras:** tägliche Belohnungen, wöchentliche Events, Rebirth mit Perks, 29 Kosmetika,
   9 Gamepässe, VIP, Erfolge und Ziele.
+* **Codes:** einlösbare Codes (einmal pro Spieler, optional mit Ablaufdatum und Creator-Name).
+  Die Liste liegt nur auf dem Server.
+* **Weltweites Wetter und Admin-Events:** Münzregen (Münzen ×3), Rückenwind-Sturm, Regenbogen
+  (Glück ×5), Galaxie-Nacht (Glück ×100) und der Admin-exklusive Goldrausch (Münzen ×10). Sie
+  laufen auf allen Servern gleichzeitig, automatisch nach Zeitplan oder per Knopfdruck des
+  Besitzers.
 * **Oberfläche:** für PC, Handy, Tablet und Konsole (Maus, Touch, Gamepad).
 
 ## Schnellstart
@@ -38,7 +44,7 @@ Das Spiel braucht keine hochgeladenen Assets. Vor der Veröffentlichung die Schr
 ## Tests
 
 ```bash
-lune run tests/run.luau   # 156 Tests: Einheit, Domäne, Balancing, Modelle, Client, Integration
+lune run tests/run.luau   # 174 Tests: Einheit, Domäne, Balancing, Modelle, Client, Integration
 selene src
 stylua --check src tests
 ```

@@ -264,3 +264,92 @@ describe("Werte", function()
 		expect(Stats.throwCoinMultiplier(d, ctx)).toBeGreaterThan(1)
 	end)
 end)
+
+describe("Weltweites Wetter", function()
+	local LiveEvents = require(Shared.Config.LiveEvents)
+	local LiveSchedule = require(Shared.Logic.LiveSchedule)
+	local S = LiveEvents.Schedule
+
+	it("Zufall des Zeitplans ist gleichverteilt und reproduzierbar", function()
+		local sum, n = 0, 4000
+		for slot = 0, n - 1 do
+			local r = LiveSchedule.rand(slot, 1)
+			expect(r >= 0 and r < 1).toBeTruthy()
+			expect(LiveSchedule.rand(slot, 1)).toBe(r)
+			sum += r
+		end
+		expect(sum / n).toBeNear(0.5, 0.03)
+		expect(LiveSchedule.rand(5, 1) ~= LiveSchedule.rand(5, 2)).toBeTruthy()
+		expect(LiveSchedule.rand(5, 1) ~= LiveSchedule.rand(6, 1)).toBeTruthy()
+	end)
+
+	it("Events liegen vollständig in ihrem Zeitfenster und überlappen nie", function()
+		local lastEnd = -math.huge
+		for slot = 0, 24 * 60 do
+			local e, startsAt, endsAt = LiveSchedule.slotEvent(slot)
+			if e then
+				local slotStart = S.Epoch + slot * S.SlotLength
+				expect(startsAt >= slotStart).toBeTruthy()
+				expect(endsAt <= slotStart + S.SlotLength - S.Gap).toBeTruthy()
+				expect(endsAt - startsAt).toBe(e.duration)
+				expect(startsAt % 60).toBe(0)
+				expect(startsAt >= lastEnd).toBeTruthy()
+				lastEnd = endsAt
+				-- activeAt findet genau dieses Event innerhalb, aber nicht davor/danach
+				expect(LiveSchedule.activeAt(startsAt)).toBe(e)
+				expect(LiveSchedule.activeAt(endsAt - 1)).toBe(e)
+				expect(LiveSchedule.activeAt(endsAt)).toBe(nil)
+				expect(LiveSchedule.activeAt(startsAt - 1)).toBe(nil)
+			end
+		end
+	end)
+
+	it("Häufigkeit: etwa 60 % der Stunden, Galaxie selten, Goldrausch nie automatisch", function()
+		local counts, total, slots = {}, 0, 24 * 90
+		for slot = 0, slots - 1 do
+			local e = LiveSchedule.slotEvent(slot)
+			if e then
+				counts[e.id] = (counts[e.id] or 0) + 1
+				total += 1
+			end
+		end
+		print(string.format("  90 Tage: %d Events (%.1f pro Tag)", total, total / 90))
+		for _, e in ipairs(LiveEvents.List) do
+			print(string.format("    %-12s %4d  (%.2f pro Tag)", e.id, counts[e.id] or 0, (counts[e.id] or 0) / 90))
+		end
+		expect(total / slots).toBeNear(S.Chance, 0.05)
+		expect(counts.goldrausch).toBe(nil)
+		local galaxyShare = (counts.galaxie or 0) / total
+		expect(galaxyShare > 0.02 and galaxyShare < 0.11).toBeTruthy()
+		expect((counts.regen or 0) > (counts.galaxie or 0)).toBeTruthy()
+	end)
+
+	it("nextAfter findet das nächste Event in der Zukunft", function()
+		local now = S.Epoch + 12345
+		local e, startsAt = LiveSchedule.nextAfter(now)
+		expect(e ~= nil).toBeTruthy()
+		expect(startsAt > now).toBeTruthy()
+		for t = now + 1, startsAt - 1, 60 do
+			local a, aStart = LiveSchedule.activeAt(t)
+			expect(a == nil or aStart <= now).toBeTruthy()
+		end
+	end)
+
+	it("Wetter-Faktoren wirken auf Münzen, Glück und Wurfkraft", function()
+		local d = DataSchema.default()
+		d.island.items.s1 = { kind = "building", id = "station", x = 0, z = 0, level = 1 }
+		d.pets.p1 = { id = "trop_krabbe", evo = 0, station = "s1" }
+		local base = Stats.context({}, 1000, 0)
+		local rain = Stats.context({}, 1000, 0, LiveSchedule.multipliers(LiveEvents.ById.regen))
+		local galaxy = Stats.context({}, 1000, 0, LiveSchedule.multipliers(LiveEvents.ById.galaxie))
+		local storm = Stats.context({}, 1000, 0, LiveSchedule.multipliers(LiveEvents.ById.sturm))
+		expect(Stats.throwCoinMultiplier(d, rain)).toBeNear(3 * Stats.throwCoinMultiplier(d, base), 1e-9)
+		expect(Stats.incomePerSecond(d, rain)).toBeNear(3 * Stats.incomePerSecond(d, base), 1e-9)
+		expect(Stats.luck(d, galaxy)).toBeNear(100 * Stats.luck(d, base), 1e-9)
+		expect(Stats.luck(d, rain)).toBe(Stats.luck(d, base))
+		expect(Stats.launchSpeed(d, storm)).toBeNear(1.25 * Stats.launchSpeed(d, base), 1e-9)
+		-- ohne Wetter (für Codes/Käufe)
+		expect(Stats.incomePerSecond(d, Stats.withoutLive(rain))).toBe(Stats.incomePerSecond(d, base))
+		expect(LiveSchedule.multipliers(nil)).toBe(nil)
+	end)
+end)
