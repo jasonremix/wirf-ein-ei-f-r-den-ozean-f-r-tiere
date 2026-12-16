@@ -1,0 +1,8 @@
+# Build-Ausgaben
+/build/*.rbxl
+/build/*.rbxlx
+!build/.gitkeep
+sourcemap.json
+roblox.yml
+*.lock
+.DS_Store

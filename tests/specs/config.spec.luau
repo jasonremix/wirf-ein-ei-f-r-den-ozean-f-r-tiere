@@ -1,0 +1,97 @@
+local RS = game:GetService("ReplicatedStorage")
+local Config = RS.Shared.Config
+local Rarities = require(Config.Rarities)
+local Worlds = require(Config.Worlds)
+local Animals = require(Config.Animals)
+local Eggs = require(Config.Eggs)
+local Catapults = require(Config.Catapults)
+local Buildings = require(Config.Buildings)
+local Cosmetics = require(Config.Cosmetics)
+local Progression = require(Config.Progression)
+local Events = require(Config.Events)
+local Monetization = require(Config.Monetization)
+
+describe("Konfiguration", function()
+	it("hat mindestens sieben Seltenheitsstufen", function()
+		expect(#Rarities.List >= 7).toBeTruthy()
+	end)
+	it("hat genau sechs Welten in Reihenfolge", function()
+		expect(#Worlds.List).toBe(6)
+		for i, w in ipairs(Worlds.List) do
+			expect(w.index).toBe(i)
+		end
+	end)
+	it("Welten werden schrittweise teurer", function()
+		for i = 2, #Worlds.List do
+			expect(Worlds.List[i].unlock.coins).toBeGreaterThan(Worlds.List[i - 1].unlock.coins)
+			expect(Worlds.List[i].coinMultiplier).toBeGreaterThan(Worlds.List[i - 1].coinMultiplier)
+		end
+	end)
+	it("jedes Tier hat gültige Seltenheit, Welt und Modell", function()
+		for _, a in ipairs(Animals.List) do
+			expect(Rarities.ById[a.rarity] ~= nil).toBeTruthy()
+			expect(a.world == "event" or Worlds.ById[a.world] ~= nil).toBeTruthy()
+			expect(type(a.model.type)).toBe("string")
+			expect(a.income).toBeGreaterThan(0)
+			expect(a.power).toBeGreaterThan(0)
+		end
+	end)
+	it("jede Welt hat eigene Tiere, Eier und Katapulte", function()
+		for _, w in ipairs(Worlds.List) do
+			local animals, cats = 0, 0
+			for _, a in ipairs(Animals.List) do
+				if a.world == w.id then animals += 1 end
+			end
+			for _, c in ipairs(Catapults.List) do
+				if c.world == w.id then cats += 1 end
+			end
+			expect(animals >= 8).toBeTruthy()
+			expect(#Eggs.ByWorld[w.id] >= 3).toBeTruthy()
+			expect(cats >= 1).toBeTruthy()
+		end
+	end)
+	it("jedes Welt-Tier ist aus mindestens einem Ei erhältlich", function()
+		local reachable = {}
+		for _, e in ipairs(Eggs.List) do
+			for _, p in ipairs(e.pool) do reachable[p.animal] = true end
+		end
+		for _, a in ipairs(Animals.List) do
+			if not reachable[a.id] then error("Tier nicht erhältlich: " .. a.id) end
+		end
+	end)
+	it("Event-Eier verweisen auf existierende Events", function()
+		for _, e in ipairs(Eggs.List) do
+			if e.currency == "tokens" then
+				expect(Events.ById[e.event] ~= nil).toBeTruthy()
+			end
+		end
+		for _, ev in ipairs(Events.List) do
+			expect(Eggs.ById[ev.egg] ~= nil).toBeTruthy()
+			if ev.cosmetic then expect(Cosmetics.ById[ev.cosmetic] ~= nil).toBeTruthy() end
+		end
+	end)
+	it("Katapulte werden stärker und teurer", function()
+		for i = 2, #Catapults.List do
+			expect(Catapults.List[i].speed).toBeGreaterThan(Catapults.List[i - 1].speed)
+			expect(Catapults.List[i].price).toBeGreaterThan(Catapults.List[i - 1].price)
+		end
+	end)
+	it("Erweiterungen wachsen", function()
+		for i = 2, #Buildings.Expansions do
+			expect(Buildings.Expansions[i].cells).toBeGreaterThan(Buildings.Expansions[i - 1].cells)
+			expect(Buildings.Expansions[i].maxStations).toBeGreaterThan(Buildings.Expansions[i - 1].maxStations)
+		end
+	end)
+	it("Standardkosmetik existiert", function()
+		for slot, id in pairs(Cosmetics.Defaults) do
+			expect(Cosmetics.ById[id].slot).toBe(slot)
+		end
+	end)
+	it("Tägliche Belohnungen decken 7 Tage ab", function()
+		expect(#Progression.Daily).toBe(7)
+	end)
+	it("Monetarisierung hat Gamepässe und Produkte", function()
+		expect(#Monetization.Gamepasses >= 5).toBeTruthy()
+		expect(Monetization.PassByKey.vip ~= nil).toBeTruthy()
+	end)
+end)
