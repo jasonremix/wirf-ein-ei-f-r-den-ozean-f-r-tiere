@@ -179,7 +179,9 @@ export function hatchTimeline(data, { skip = () => false } = {}) {
   const meshes = data.parts.map((p) => {
     if (skip(p)) return null;
     const neon = p.m === 'Neon';
-    const mat = neon ? new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, toneMapped: false })
+    const glow = p.n === 'Beam' || p.n === 'Flash';
+    const mat = glow ? new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, toneMapped: false, blending: THREE.AdditiveBlending, depthWrite: false })
+      : neon ? new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, toneMapped: false })
       : new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: p.m === 'Glass' || p.m === 'Ice' ? 0.15 : 0.7, transparent: true });
     const mesh = new THREE.Mesh(unit(p.s, 1.3), mat);
     mesh.matrixAutoUpdate = false;
@@ -216,9 +218,28 @@ export function hatchTimeline(data, { skip = () => false } = {}) {
       if (mesh.material.isMeshBasicMaterial) ca.multiplyScalar(NEON_BOOST);
       mesh.material.color.copy(ca);
       const tr = ra && rb ? ra[17] + (rb[17] - ra[17]) * k : row[17];
-      mesh.material.opacity = 1 - tr;
-      mesh.material.depthWrite = tr < 0.05;
+      const glow = mesh.material.blending === THREE.AdditiveBlending;
+      mesh.material.opacity = (1 - tr) * (glow ? 0.34 : 1);
+      if (!glow) mesh.material.depthWrite = tr < 0.05;
     });
   }
   return { group, at, burstAt: data.burstAt, total: data.total, tags: data.tags };
+}
+
+// The egg-shell cup an animal stands in (Bowl + Tooth parts of a recorded hatch at game time s),
+// merged and centred on the bowl: for animals floating on the water.
+export function cupFrom(data, s) {
+  const f = Math.min(data.frames.length - 1, Math.round(s * data.fps));
+  const rows = data.frames[f].filter((r) => ['Bowl', 'Tooth'].includes(data.parts[r[0]].n));
+  const bowl = rows.find((r) => data.parts[r[0]].n === 'Bowl');
+  const parts = rows.map((r) => ({ n: data.parts[r[0]].n, s: data.parts[r[0]].s, m: data.parts[r[0]].m, z: [r[13], r[14], r[15]],
+    p: [r[1] - bowl[1], r[2] - bowl[2], r[3] - bowl[3]], r: r.slice(4, 13), c: r[16], t: r[17] }));
+  return merged(parts);
+}
+
+// Where an animal stands at game time s in a recorded hatch: the Body part's position
+export function partPos(data, name, s) {
+  const f = Math.min(data.frames.length - 1, Math.round(s * data.fps));
+  const r = data.frames[f].find((row) => data.parts[row[0]].n === name);
+  return r ? [r[1], r[2], r[3]] : null;
 }

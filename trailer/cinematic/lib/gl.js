@@ -26,13 +26,16 @@ export let R = null, ENV = null, FONT = null;
 let composer = null, renderPass = null, bloomPass = null;
 
 // font: a TTF/OTF in the film folder, for 3-D type in the display face (needs opentype.js)
-export async function initGL({ font = null, exposure = 1.0 } = {}) {
+// scale < 1 renders the 3-D at a lower resolution and scales it up (2-D type stays sharp)
+export let GLW = 0, GLH = 0;
+export async function initGL({ font = null, exposure = 1.0, scale = 1 } = {}) {
   const cv = document.createElement('canvas');
-  cv.width = M.W; cv.height = M.H;
+  GLW = Math.round(M.W * scale); GLH = Math.round(M.H * scale);
+  cv.width = GLW; cv.height = GLH;
   // preserveDrawingBuffer: the WebGL canvas is read back into the 2-D canvas after every render
   R = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
   R.setPixelRatio(1);
-  R.setSize(M.W, M.H, false);
+  R.setSize(GLW, GLH, false);
   R.outputColorSpace = THREE.SRGBColorSpace;
   R.toneMapping = THREE.ACESFilmicToneMapping;
   R.toneMappingExposure = exposure;
@@ -40,9 +43,9 @@ export async function initGL({ font = null, exposure = 1.0 } = {}) {
   R.shadowMap.type = THREE.PCFShadowMap;
   ENV = new THREE.PMREMGenerator(R).fromScene(new RoomEnvironment(), 0.04).texture;
   // bloom: sets with bloom > 0 render opaque through it; the rest render with a transparent clear
-  composer = new EffectComposer(R, new THREE.WebGLRenderTarget(M.W, M.H, { type: THREE.HalfFloatType, samples: 4 }));
+  composer = new EffectComposer(R, new THREE.WebGLRenderTarget(GLW, GLH, { type: THREE.HalfFloatType, samples: 4 }));
   renderPass = new RenderPass(new THREE.Scene(), new THREE.PerspectiveCamera());
-  bloomPass = new UnrealBloomPass(new THREE.Vector2(M.W, M.H), 0.5, 0.5, 0.85);
+  bloomPass = new UnrealBloomPass(new THREE.Vector2(GLW, GLH), 0.5, 0.5, 0.85);
   composer.addPass(renderPass); composer.addPass(bloomPass); composer.addPass(new OutputPass());
   if (font) {
     const [{ TTFLoader }, { Font }, tg] = await Promise.all([import('three/addons/loaders/TTFLoader.js'),
@@ -67,7 +70,7 @@ export function renderSet(ctx, set, t, u, opts = {}) {
   ctx.save();
   ctx.globalAlpha = opts.alpha ?? 1;
   if (opts.blend) ctx.globalCompositeOperation = opts.blend;
-  ctx.drawImage(R.domElement, 0, 0);
+  ctx.drawImage(R.domElement, 0, 0, M.W, M.H);
   ctx.restore();
 }
 

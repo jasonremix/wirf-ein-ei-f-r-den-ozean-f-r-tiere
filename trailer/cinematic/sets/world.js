@@ -81,12 +81,13 @@ function ocean(look) {
         vec3 sky = mix(uHorizon, uZenith, pow(clamp(R.y, 0.0, 1.0), 0.6));
         vec3 body = mix(uShallow, uDeep, clamp(0.25 + 0.75 * (1.0 - ndv) + 0.4 * smoothstep(150.0, 1500.0, dist), 0.0, 1.0));
         vec3 col = mix(body, sky, fres * 0.75);
-        float sp = pow(max(dot(R, normalize(uSunDir)), 0.0), 320.0);
-        col += uSunColor * sp * 5.0;
+        // the sun on the water: a soft path plus pin-point sparkles (broad highlights read as foam)
+        float sd = max(dot(R, normalize(uSunDir)), 0.0);
+        col += uSunColor * (pow(sd, 60.0) * 0.16 + pow(sd, 2400.0) * 1.6);
         // glints: tiny sun sparkles on wave crests near the camera
-        vec2 cell = floor(vW.xz * 0.9);
-        float gl = step(0.985, hash(cell + floor(uTime * 6.0))) * pow(max(dot(R, normalize(uSunDir)), 0.0), 18.0);
-        col += uSunColor * gl * 1.4 * (1.0 - smoothstep(30.0, 220.0, dist));
+        vec2 cell = floor(vW.xz * 2.4);
+        float gl = step(0.993, hash(cell + floor(uTime * 6.0))) * pow(max(dot(R, normalize(uSunDir)), 0.0), 24.0);
+        col += uSunColor * gl * 0.8 * (1.0 - smoothstep(20.0, 140.0, dist));
         col += uShallow * uGlow * (0.6 + 0.4 * sin(vW.x * 0.05 + uTime) * sin(vW.z * 0.04 - uTime * 0.7));
         col = mix(col, uFog, smoothstep(uFogFar * 0.25, uFogFar, dist));
         gl_FragColor = vec4(col, 1.0);
@@ -116,7 +117,7 @@ export function lookOf(w) {
   };
   // the skies get a little more depth than Roblox's flat atmosphere colour
   const tweak = {
-    tropical: { zenith: '#2F8FE0', horizon: '#C7F1FF', sunColor: '#FFF3DC' },
+    tropical: { zenith: '#2F8FE0', horizon: '#C7F1FF', sunColor: '#FFF3DC', sunDir: new THREE.Vector3(-0.3, 0.42, 0.85).normalize() },
     frozen: { zenith: '#5E86C9', horizon: '#E2EEFF' },
     jungle: { zenith: '#3C7A5A', horizon: '#CDEBB8', sunColor: '#FFE7B0' },
     volcano: { zenith: '#2A0A06', horizon: '#FF8A5C', sunColor: '#FFB070', oceanGlow: 0.55 },

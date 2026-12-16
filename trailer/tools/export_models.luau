@@ -255,6 +255,14 @@ elseif mode == "models" then
 		"vol_drache",
 		"sky_einhorn",
 		"gal_drache",
+		"ice_robbe",
+		"ice_eule",
+		"jun_tiger",
+		"vol_salamander",
+		"sky_schaf",
+		"sky_pegasus",
+		"gal_mondhase",
+		"gal_nebelfuchs",
 	}) do
 		local a = Animals.ById[id]
 		local r = Rarities.ById[a.rarity]
