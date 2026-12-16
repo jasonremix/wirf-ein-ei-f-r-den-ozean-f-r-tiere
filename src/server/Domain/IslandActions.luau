@@ -206,7 +206,7 @@ function IslandActions.accrue(profile: any, ctx: Actions.Ctx, seconds: number, a
 		Actions.addCoins(profile, ctx, income)
 	else
 		profile.island.pending += income
-		ctx.dirty("island")
+		ctx.dirty("island.pending")
 	end
 	return income
 end

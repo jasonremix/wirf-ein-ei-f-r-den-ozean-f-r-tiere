@@ -161,13 +161,11 @@ local DYNAMIC = {
 
 local function reconcile(target: { [string]: any }, template: { [string]: any })
 	for k, v in pairs(template) do
-		if target[k] == nil then
+		-- fehlend oder falscher Typ (z. B. durch alte Daten) -> Standardwert
+		if target[k] == nil or type(v) ~= type(target[k]) then
 			target[k] = if type(v) == "table" then table.clone(v) else v
-		elseif type(v) == "table" and type(target[k]) == "table" and not DYNAMIC[k] then
+		elseif type(v) == "table" and not DYNAMIC[k] then
 			reconcile(target[k], v)
-		elseif type(v) ~= type(target[k]) then
-			-- falscher Typ (z. B. durch alte Daten) -> Standard
-			target[k] = if type(v) == "table" then table.clone(v) else v
 		end
 	end
 end
