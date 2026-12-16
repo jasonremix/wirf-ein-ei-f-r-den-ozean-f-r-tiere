@@ -40,7 +40,11 @@
       "$properties": {
         "Brightness": 2.5,
         "ClockTime": 14,
-        "GlobalShadows": true
+        "GlobalShadows": true,
+        "Technology": "Future",
+        "EnvironmentDiffuseScale": 1,
+        "EnvironmentSpecularScale": 1,
+        "ShadowSoftness": 0.35
       }
     },
     "SoundService": {

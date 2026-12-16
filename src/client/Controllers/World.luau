@@ -13,6 +13,7 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Worlds = require(Shared.Config.Worlds)
+local WorldLooks = require(Shared.Config.WorldLooks)
 local Layout = require(Shared.Logic.Layout)
 local Util = require(Shared.Visual.Util)
 
@@ -32,6 +33,9 @@ local scanTimer = 10 -- sofort beim ersten Takt scannen
 local clock = 0
 local animals: { [Model]: CFrame } = setmetatable({}, { __mode = "k" }) :: any
 local spinners: { [BasePart]: CFrame } = setmetatable({}, { __mode = "k" }) :: any
+local foam: { [BasePart]: number } = setmetatable({}, { __mode = "k" }) :: any
+local FOAM_RANGE = 260
+local foamTimer = 0
 
 local function ensure(className: string, name: string): any
 	local inst = Lighting:FindFirstChild(name)
@@ -79,7 +83,47 @@ function World.apply(worldId: string, instant: boolean?)
 	tween(grade, { TintColor = Util.color(a.tint), Saturation = a.saturation, Contrast = a.contrast }, t)
 	local bloom = ensure("BloomEffect", "Bloom") :: BloomEffect
 	tween(bloom, { Intensity = a.bloom }, t)
+	World.applyLook(worldId, t)
 	Sound.setWorld(worldId)
+end
+
+local function terrain(): Terrain?
+	local t = Workspace:FindFirstChildOfClass("Terrain")
+	return t
+end
+
+-- Wasser, Wolken und Sonnenstrahlen aus WorldLooks (Terrain-Wasser gibt es nur in Wasserwelten,
+-- die Einstellungen gelten aber global und werden deshalb beim Weltwechsel umgestellt)
+function World.applyLook(worldId: string, t: number)
+	local look = WorldLooks[worldId]
+	if not look then
+		return
+	end
+	local ter = terrain()
+	if ter then
+		local wa = look.water
+		if wa then
+			tween(ter, {
+				WaterColor = Util.color(wa.color),
+				WaterTransparency = wa.transparency,
+				WaterReflectance = wa.reflectance,
+				WaterWaveSize = if World.lowGraphics then wa.waveSize * 0.5 else wa.waveSize,
+				WaterWaveSpeed = wa.waveSpeed,
+			}, t)
+		end
+		local clouds = ter:FindFirstChildOfClass("Clouds")
+		if not clouds then
+			clouds = Instance.new("Clouds")
+			clouds.Parent = ter
+		end
+		local c = look.clouds
+		local cl = clouds :: Clouds
+		cl.Enabled = c.cover > 0 and not World.lowGraphics
+		tween(cl, { Cover = c.cover, Density = c.density, Color = Util.color(c.color) }, t)
+	end
+	local rays = ensure("SunRaysEffect", "Rays") :: SunRaysEffect
+	rays.Enabled = look.sunRays > 0 and not World.lowGraphics
+	tween(rays, { Intensity = look.sunRays, Spread = 0.6 }, t)
 end
 
 -- "Wenig Grafik": Schatten, Bloom und Partikel der Umgebung aus
@@ -92,6 +136,12 @@ function World.setLowGraphics(low: boolean)
 	local bloom = Lighting:FindFirstChild("Bloom")
 	if bloom and bloom:IsA("BloomEffect") then
 		bloom.Enabled = not low
+	end
+	-- Gischt wieder auf Grundwert, solange sie nicht animiert wird
+	if low then
+		for part, base in pairs(foam) do
+			part.Transparency = base
+		end
 	end
 	local root = Workspace:FindFirstChild("World")
 	if root then
@@ -149,6 +199,26 @@ local function scan()
 			end
 		end
 	end
+	for _, inst in ipairs(CollectionService:GetTagged("Foam")) do
+		if inst:IsA("BasePart") and foam[inst] == nil then
+			foam[inst] = inst.Transparency
+		end
+	end
+end
+
+-- Gischt am Strand "atmet" (nur in der Nähe, 15 Mal pro Sekunde)
+local function pulseFoam(me: Vector3)
+	for part, base in pairs(foam) do
+		if part.Parent == nil then
+			foam[part] = nil
+		else
+			local pos = part.CFrame.Position
+			if math.abs(pos.X - me.X) < FOAM_RANGE and math.abs(pos.Z - me.Z) < FOAM_RANGE then
+				local wave = math.sin(clock * 1.6 + pos.X * 0.21 + pos.Z * 0.17)
+				part.Transparency = math.clamp(base + 0.22 + wave * 0.22, 0, 0.95)
+			end
+		end
+	end
 end
 
 function World._tick(dt: number)
@@ -172,6 +242,11 @@ function World._tick(dt: number)
 	local me = rootPosition()
 	if not me then
 		return
+	end
+	foamTimer += dt
+	if foamTimer >= 1 / 15 then
+		foamTimer = 0
+		pulseFoam(me)
 	end
 	for model, base in pairs(animals) do
 		if model.Parent == nil then

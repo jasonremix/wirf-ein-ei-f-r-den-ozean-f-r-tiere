@@ -127,6 +127,8 @@ local function buildOcean(zone: Model, world: any, look: any, ox: number, rng: a
 		)
 		-- Lagune: heller Grund unter Hub und Inselreihe, darum eine zweite, tiefere Stufe
 		local mat = Util.material(look.shallowMaterial, Enum.Material.Sand)
+		-- Terrain-Farben gelten weltweit; jede Wasserwelt hat deshalb ihr eigenes Grund-Material
+		TerrainKit.setColor(mat, Util.color(look.shallow))
 		local span = GameConfig.MaxPlots * GameConfig.PlotSpacing
 		local _, _, hz = Layout.hubCenter(Layout.worldIndexAt(ox))
 		local z0, z1 = hz - Layout.HubSize.z / 2 - 45, 110
