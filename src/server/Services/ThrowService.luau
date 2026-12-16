@@ -3,7 +3,8 @@
 --  1. ThrowBegin: Server prüft Nähe zum eigenen Katapult, Nachladezeit und Ei, merkt sich die Startzeit.
 --  2. ThrowRelease(winkel, clientZeit): Server bestimmt die Kraft aus der eigenen Zeitmessung
 --     (Client-Zeit nur innerhalb einer Toleranz), berechnet die Weite deterministisch und vergibt Belohnungen.
--- Andere Spieler erhalten eine "ThrowVisual"-Nachricht, um den Flug ebenfalls zu sehen.
+-- Andere Spieler in Sichtweite erhalten eine "ThrowVisual"-Nachricht, um den Flug ebenfalls zu sehen
+-- (Nachbarn immer, Entferntere nur bis zu einem Kontingent pro Sekunde: bis zu 200 Spieler pro Server).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -18,9 +19,11 @@ local Formulas = require(Shared.Logic.Formulas)
 local Format = require(Shared.Logic.Format)
 local Ballistics = require(Shared.Logic.Ballistics)
 local Stats = require(Shared.Logic.Stats)
+local Layout = require(Shared.Logic.Layout)
 local Domain = script.Parent.Parent.Domain
 local ThrowActions = require(Domain.ThrowActions)
 local Actions = require(Domain.Actions)
+local Streaming = require(script.Parent.Parent.World.Streaming)
 
 local ThrowService = {}
 local Reg: any
@@ -29,6 +32,50 @@ type State = { charging: boolean, startedAt: number, nextAt: number, wind: numbe
 local states: { [Player]: State } = {}
 
 local windRng = Random.new()
+
+-- Serverweite Ansagen drosseln: Mit 200 Spielern würden sie sonst ständig laufen.
+-- Geheime und exklusive Funde (Stufe 8+) kommen immer durch.
+local ANNOUNCE_PER_SECOND = 0.4
+local ANNOUNCE_BURST = 3
+local ANNOUNCE_ALWAYS = 8
+local announceTokens = ANNOUNCE_BURST
+local announceLast = os.clock()
+
+function ThrowService.announceAllowed(order: number): boolean
+	local now = os.clock()
+	announceTokens = math.min(ANNOUNCE_BURST, announceTokens + (now - announceLast) * ANNOUNCE_PER_SECOND)
+	announceLast = now
+	if order >= ANNOUNCE_ALWAYS then
+		return true
+	end
+	if announceTokens >= 1 then
+		announceTokens -= 1
+		return true
+	end
+	return false
+end
+
+-- Wo steht das Katapult? (Fallback: Spielerfigur)
+local function originOf(player: Player): Vector3?
+	local pos = Reg.IslandService.catapultPosition(player)
+	if pos then
+		return pos
+	end
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	return if root and root:IsA("BasePart") then root.CFrame.Position else nil
+end
+
+-- An Nachbarn des Katapults senden (Laden/Abbruch des Eis)
+local function pushNeighbours(player: Player, kind: string, extra: number)
+	local origin = originOf(player)
+	if origin then
+		Reg.Network.pushNear(player, kind, { userId = player.UserId }, {
+			from = origin,
+			radius = GameConfig.Throw.NearRadius + extra,
+		})
+	end
+end
 
 local function newWind(): number
 	-- leichte Tendenz zu schwachem Wind, gerundet auf 0,1 m/s
@@ -82,7 +129,7 @@ local function begin(player: Player): (boolean, string?, any)
 	s.startedAt = now
 	s.eggId = eggId
 	player:SetAttribute("Charging", true)
-	Reg.Network.pushOthers(player, "ThrowCharge", { userId = player.UserId })
+	pushNeighbours(player, "ThrowCharge", 0)
 	return true, nil, { wind = s.wind, egg = eggId }
 end
 
@@ -159,7 +206,18 @@ local function release(player: Player, angle: number, clientElapsed: number): (b
 	result.wind = usedWind
 	result.nextWind = s.wind
 	result.power = power
-	Reg.Network.pushOthers(player, "ThrowVisual", payload)
+	if origin then
+		local landing = Vector3.new(origin.X, 0, Layout.landingZ(origin.X, origin.Z, studs))
+		-- Der Werfer sieht den Aufschlag oft weit draußen: Wasser dort rechtzeitig laden
+		Streaming.prefetch(player, landing, visualTime)
+		Reg.Network.pushNear(player, "ThrowVisual", payload, {
+			from = origin,
+			to = landing,
+			near = GameConfig.Throw.NearRadius,
+			radius = GameConfig.Throw.ViewRadius,
+			perSecond = GameConfig.Throw.FarPerSecond,
+		})
+	end
 
 	-- Ankündigung seltener Funde
 	local animal = Animals.ById[result.hatch.animal]
@@ -169,7 +227,7 @@ local function release(player: Player, angle: number, clientElapsed: number): (b
 	local quiet = live ~= nil
 		and live.luck >= LiveEvents.QuietAnnounceLuck
 		and rarity.order < Rarities.ById[LiveEvents.QuietAnnounceRarity].order
-	if rarity.announce and not quiet then
+	if rarity.announce and not quiet and ThrowService.announceAllowed(rarity.order) then
 		-- erst wenn das Ei aufplatzt (sonst verrät die Ansage den Fund vorher)
 		task.delay(visualTime + GameConfig.hatchDelay(rarity.order), function()
 			Reg.Network.pushAll("Announce", {
@@ -216,7 +274,7 @@ function ThrowService.Start()
 	)
 	N.handle("ThrowCancel", { args = {}, rate = 4 }, function(player)
 		cancel(player)
-		Reg.Network.pushOthers(player, "ThrowCancel", { userId = player.UserId })
+		pushNeighbours(player, "ThrowCancel", 120)
 		return true, nil
 	end)
 	N.handle("ThrowInfo", { args = {}, rate = 2 }, function(player)

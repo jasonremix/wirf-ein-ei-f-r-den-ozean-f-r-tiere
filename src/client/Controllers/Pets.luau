@@ -1,7 +1,8 @@
 --!strict
 -- Begleitende Tiere: ausgerüstete Tiere (Spieler-Attribut "EquippedPets" = "id:evo,...") laufen
 -- als lokale Modelle in Formation hinter ihrem Spieler her. Tiere anderer Spieler lassen sich in
--- den Einstellungen ausblenden; weit entfernte Begleiter werden nicht bewegt.
+-- den Einstellungen ausblenden. Bei bis zu 200 Spielern pro Server werden fremde Begleiter nur in
+-- der Nähe gebaut, und je mehr Spieler in der Nähe sind, desto weniger Tiere zeigt jeder.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -27,7 +28,11 @@ local followers: { [Player]: Follower } = {}
 local folder: Folder? = nil
 local timer = 1
 local clock = 0
-local RANGE = 220
+local RANGE = 220 -- so weit werden Begleiter bewegt
+local BUILD_RANGE = 200 -- fremde Begleiter erscheinen ab dieser Nähe ...
+local DROP_RANGE = 260 -- ... und verschwinden erst weiter weg wieder
+local OTHER_BUDGET = 48 -- grobe Obergrenze für fremde Begleiter insgesamt
+local MIN_PER_PLAYER = 2
 
 local function container(): Folder
 	if folder and folder.Parent then
@@ -69,9 +74,28 @@ local function rebuild(player: Player, sig: string)
 		f = { sig = "", models = {}, rigs = {}, at = {} }
 		followers[player] = f
 	end
-	clear(f)
+	-- Gemeinsamer Anfang bleibt stehen: Kürzen (mehr Spieler in der Nähe) kostet fast nichts
+	local want = PetFollow.parse(sig)
+	local had = PetFollow.parse(f.sig)
+	local keep = 0
+	while
+		keep < #want
+		and keep < #had
+		and keep < #f.models
+		and want[keep + 1].id == had[keep + 1].id
+		and want[keep + 1].evo == had[keep + 1].evo
+	do
+		keep += 1
+	end
+	for i = #f.models, keep + 1, -1 do
+		f.models[i]:Destroy()
+		table.remove(f.models, i)
+		table.remove(f.rigs, i)
+		table.remove(f.at, i)
+	end
 	f.sig = sig
-	for i, p in ipairs(PetFollow.parse(sig)) do
+	for i = keep + 1, #want do
+		local p = want[i]
 		local m = AnimalModels.build(p.id, p.evo, 0.8)
 		m.Name = "Pet_" .. player.UserId .. "_" .. i
 		for _, d in ipairs(m:GetDescendants()) do
@@ -95,6 +119,26 @@ local function rootOf(player: Player): BasePart?
 	return if root and root:IsA("BasePart") then root else nil
 end
 
+-- Die ersten n Einträge einer Signatur
+function PetFollow.truncate(sig: string, n: number): string
+	local out = {}
+	for entry in string.gmatch(sig, "[^,]+") do
+		if #out >= n then
+			break
+		end
+		table.insert(out, entry)
+	end
+	return table.concat(out, ",")
+end
+
+-- Wie viele Begleiter pro fremdem Spieler, wenn `others` Spieler in der Nähe sind
+function PetFollow.perPlayerCap(others: number): number
+	if others <= 0 then
+		return GameConfig.Pets.MaxEquip
+	end
+	return math.clamp(math.floor(OTHER_BUDGET / others), MIN_PER_PLAYER, GameConfig.Pets.MaxEquip)
+end
+
 -- Formationsplatz i (hinter dem Spieler, Dreierreihen)
 function PetFollow.slotOffset(i: number): CFrame
 	local col = (i - 1) % 3 - 1
@@ -108,12 +152,30 @@ function PetFollow._tick(dt: number)
 	if timer >= 0.5 then
 		timer = 0
 		local showOthers = not State.data or State.data.settings.showOtherPets ~= false
+		local myRoot = rootOf(LocalPlayer)
+		local mine = myRoot and myRoot.CFrame.Position
 		local present: { [Player]: boolean } = {}
+		local nearby: { [Player]: boolean } = {}
+		local count = 0
 		for _, p in ipairs(Players:GetPlayers()) do
 			present[p] = true
+			local root = rootOf(p)
+			if p ~= LocalPlayer and showOthers and root then
+				local d = if mine then (root.CFrame.Position - mine).Magnitude else 0
+				local shown = followers[p] ~= nil and #followers[p].models > 0
+				if d <= BUILD_RANGE or (shown and d <= DROP_RANGE) then
+					nearby[p] = true
+					count += 1
+				end
+			end
+		end
+		local cap = PetFollow.perPlayerCap(count)
+		for p in pairs(present) do
 			local raw = p:GetAttribute("EquippedPets")
 			local sig = if type(raw) == "string" then raw else ""
-			if (p ~= LocalPlayer and not showOthers) or rootOf(p) == nil then
+			if p ~= LocalPlayer then
+				sig = if nearby[p] then PetFollow.truncate(sig, cap) else ""
+			elseif rootOf(p) == nil then
 				sig = ""
 			end
 			local f = followers[p]

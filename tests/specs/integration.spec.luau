@@ -944,6 +944,48 @@ describe("Integration", function()
 		end)
 	end)
 
+	describe("200 Spieler", function()
+		scenario("Würfe gehen nur an Spieler in Sichtweite", function(world)
+			local server = world:startServer({ jobId = "server-A" })
+			local thrower = server:addPlayer({ userId = 1101, name = "Werfer" })
+			local neighbour = server:addPlayer({ userId = 1102, name = "Nachbar" })
+			local far = server:addPlayer({ userId = 1103, name = "Fern" })
+			world:advance(1)
+			local sec = server:service("SecurityService")
+			local pos = server:service("IslandService").catapultPosition(thrower)
+			sec.teleport(neighbour, CFrame.new(pos + Vector3.new(40, 3, -20)))
+			sec.teleport(far, CFrame.new(pos + Vector3.new(3000, 3, 0)))
+			throwOnce(world, server, thrower)
+			expect(#server:pushes(neighbour, "ThrowCharge")).toBe(1)
+			expect(#server:pushes(neighbour, "ThrowVisual")).toBe(1)
+			expect(#server:pushes(far, "ThrowCharge")).toBe(0)
+			expect(#server:pushes(far, "ThrowVisual")).toBe(0)
+			expect(#server:pushes(thrower, "ThrowVisual")).toBe(0)
+
+			-- Zuschauer in mittlerer Entfernung bekommen nur ein Kontingent pro Sekunde
+			local N = server:service("Network")
+			sec.teleport(far, CFrame.new(pos + Vector3.new(500, 3, 0)))
+			for _ = 1, 6 do
+				N.pushNear(thrower, "Probe", {}, { from = pos, radius = 900, near = 260, perSecond = 2 })
+			end
+			expect(#server:pushes(neighbour, "Probe")).toBe(6)
+			expect(#server:pushes(far, "Probe")).toBe(2)
+			expect(N.flatDistance(Vector3.new(5, 0, 50), Vector3.new(0, 0, 0), Vector3.new(0, 0, 100))).toBe(5)
+
+			-- serverweite Ansagen werden gedrosselt, geheime Funde kommen immer durch
+			local T = server:service("ThrowService")
+			local passed = 0
+			for _ = 1, 6 do
+				if T.announceAllowed(5) then
+					passed += 1
+				end
+			end
+			expect(passed <= 3).toBeTruthy()
+			expect(T.announceAllowed(8)).toBe(true)
+			world:assertClean()
+		end)
+	end)
+
 	describe("Bestenlisten", function()
 		scenario("Rekordwürfe landen in der globalen Bestenliste", function(world)
 			local server = world:startServer()

@@ -288,6 +288,15 @@ function World.init()
 		World.setLowGraphics(st.lowGraphics == true)
 	end)
 	RunService.Heartbeat:Connect(World._tick)
+	-- Streaming lädt Umgebung nach: auch nachgeladene Partikel bei "Wenig Grafik" aus
+	Workspace.DescendantAdded:Connect(function(d: Instance)
+		if World.lowGraphics and d:IsA("ParticleEmitter") then
+			local root = Workspace:FindFirstChild("World")
+			if root and d:IsDescendantOf(root) then
+				d.Enabled = false
+			end
+		end
+	end)
 end
 
 return World

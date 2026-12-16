@@ -174,6 +174,73 @@ function Network.pushOthers(except: Player, kind: string, payload: any)
 	end
 end
 
+-- Abstand eines Punkts zur Strecke a -> b, flach gemessen (XZ)
+function Network.flatDistance(p: Vector3, a: Vector3, b: Vector3): number
+	local abx, abz = b.X - a.X, b.Z - a.Z
+	local len2 = abx * abx + abz * abz
+	local t = 0
+	if len2 > 1e-6 then
+		t = math.clamp(((p.X - a.X) * abx + (p.Z - a.Z) * abz) / len2, 0, 1)
+	end
+	local dx, dz = p.X - (a.X + abx * t), p.Z - (a.Z + abz * t)
+	return math.sqrt(dx * dx + dz * dz)
+end
+
+export type NearOpts = {
+	from: Vector3, -- Ausgangspunkt (z. B. Katapult)
+	to: Vector3?, -- Endpunkt (z. B. Aufschlag); Abstand wird zur Strecke gemessen
+	radius: number, -- darüber hinaus bekommt niemand etwas
+	near: number?, -- bis hierhin immer zustellen (sonst nur mit freiem Kontingent)
+	perSecond: number?, -- Kontingent für entfernte Zuschauer
+}
+
+-- Nur an Spieler in Sichtweite senden. Bei 200 Spielern pro Server würde jeder Wurf sonst an
+-- alle gehen; so sehen Nachbarn alles und Entferntere eine Auswahl. Spieler ohne Figur
+-- (Ladebildschirm, Respawn) bekommen nichts. Liefert die Zahl der Empfänger.
+local farBudget: { [Player]: { [string]: { tokens: number, last: number } } } = {}
+
+local function takeFar(player: Player, kind: string, perSecond: number): boolean
+	local byKind = farBudget[player]
+	if not byKind then
+		byKind = {}
+		farBudget[player] = byKind
+	end
+	local now = os.clock()
+	local b = byKind[kind]
+	if not b then
+		b = { tokens = perSecond, last = now }
+		byKind[kind] = b
+	end
+	b.tokens = math.min(perSecond, b.tokens + (now - b.last) * perSecond)
+	b.last = now
+	if b.tokens >= 1 then
+		b.tokens -= 1
+		return true
+	end
+	return false
+end
+
+function Network.pushNear(except: Player?, kind: string, payload: any, opts: NearOpts): number
+	local count = 0
+	local to = opts.to or opts.from
+	for _, p in ipairs(Players:GetPlayers()) do
+		if p ~= except then
+			local char = p.Character
+			local root = char and char:FindFirstChild("HumanoidRootPart")
+			if root and root:IsA("BasePart") then
+				local d = Network.flatDistance(root.CFrame.Position, opts.from, to)
+				local send = d <= (opts.near or opts.radius)
+					or (d <= opts.radius and (opts.perSecond == nil or takeFar(p, kind, opts.perSecond)))
+				if send then
+					pushRemote:FireClient(p, kind, payload)
+					count += 1
+				end
+			end
+		end
+	end
+	return count
+end
+
 function Network.toast(player: Player, text: string, kind: string?)
 	Network.push(player, "Toast", { text = text, kind = kind or "info" })
 end
@@ -235,6 +302,7 @@ function Network.Init(registry: any)
 	Players.PlayerRemoving:Connect(function(player)
 		buckets[player] = nil
 		globalCounters[player] = nil
+		farBudget[player] = nil
 	end)
 end
 

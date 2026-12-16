@@ -31,8 +31,12 @@
     "Workspace": {
       "$className": "Workspace",
       "$properties": {
-        "StreamingEnabled": false,
-        "Gravity": 196.2
+        "StreamingEnabled": true,
+        "Gravity": 196.2,
+        "StreamingTargetRadius": 1024,
+        "StreamingMinRadius": 128,
+        "StreamOutBehavior": "LowMemory",
+        "ModelStreamingBehavior": "Improved"
       }
     },
     "Lighting": {

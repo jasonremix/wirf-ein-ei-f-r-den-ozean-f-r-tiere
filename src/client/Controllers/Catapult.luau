@@ -175,9 +175,7 @@ end
 
 -- Aufschlagpunkt auf dem Ozean: dieselbe Abbildung wie die Distanzbojen der Welt
 function Catapult.landingPoint(start: Vector3, studs: number): Vector3
-	local _, _, oz = Layout.zoneOrigin(Layout.worldIndexAt(start.X))
-	local z = math.max(oz + 60 + studs, start.Z + 12)
-	return Vector3.new(start.X, 0.3, z)
+	return Vector3.new(start.X, 0.3, Layout.landingZ(start.X, start.Z, studs))
 end
 
 -- Liefert eine Funktion a (0..1 Flugzeit) -> Weltposition.

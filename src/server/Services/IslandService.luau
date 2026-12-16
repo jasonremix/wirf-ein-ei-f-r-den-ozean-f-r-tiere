@@ -18,6 +18,7 @@ local Domain = script.Parent.Parent.Domain
 local IslandActions = require(Domain.IslandActions)
 local Actions = require(Domain.Actions)
 local IslandBuilder = require(script.Parent.Parent.World.IslandBuilder)
+local Streaming = require(script.Parent.Parent.World.Streaming)
 
 local IslandService = {}
 local Reg: any
@@ -98,7 +99,9 @@ local function build(player: Player)
 		old:Destroy()
 	end
 	local model = IslandBuilder.build(plot, worldIndexOf(profile), profile, player)
+	Streaming.atomic(model)
 	model.Parent = islandsFolder
+	Streaming.persistFor(model, player)
 	islands[player] = model
 	-- Einsammelfeld
 	local collector = model:FindFirstChild("Collector", true) :: BasePart?

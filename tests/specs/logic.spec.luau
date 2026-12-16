@@ -188,6 +188,43 @@ describe("Layout", function()
 	it("Inseln überlappen sich nicht", function()
 		local maxSize = Grid.islandSize(7)
 		expect(GameConfig.PlotSpacing).toBeGreaterThan(maxSize + 8)
+		-- Reihen: Katapultdeck einer Reihe bleibt hinter dem Steg der Reihe davor
+		local deckFront = maxSize / 2 + Layout.CatapultGap + Layout.DeckSize / 2
+		expect(GameConfig.RowSpacing - Layout.BoardwalkBehind - Layout.BoardwalkWidth / 2).toBeGreaterThan(deckFront)
+	end)
+	it("200 Plätze pro Welt, jeder genau einmal, von der Mitte aus vergeben", function()
+		expect(GameConfig.MaxPlots).toBe(200)
+		local seen = {}
+		for plot = 1, GameConfig.MaxPlots do
+			local col, row = Layout.plotSlot(plot)
+			expect(col >= 0 and col < Layout.Columns).toBeTruthy()
+			expect(row >= 0 and row < Layout.Rows).toBeTruthy()
+			local key = col .. ":" .. row
+			expect(seen[key]).toBe(nil)
+			seen[key] = true
+		end
+		-- die ersten Plätze liegen vorne an der Küste, mittig
+		local x1, _, z1 = Layout.plotCenter(1, 1)
+		local ox, _, oz = Layout.zoneOrigin(1)
+		expect(math.abs(x1 - ox)).toBeLessThan(GameConfig.PlotSpacing)
+		expect(z1).toBe(oz)
+		local _, rowLast = Layout.plotSlot(GameConfig.MaxPlots)
+		expect(rowLast).toBe(Layout.Rows - 1)
+		-- alle Plätze gehören zur richtigen Welt
+		for w = 1, 6 do
+			for _, plot in ipairs({ 1, 25, 26, 200 }) do
+				expect(Layout.worldIndexAt((Layout.plotCenter(w, plot)))).toBe(w)
+			end
+		end
+	end)
+	it("Wurfweite zählt ab der Küste, auch aus hinteren Reihen", function()
+		local ox, _, oz = Layout.zoneOrigin(2)
+		local front = Layout.landingZ(ox, oz + 20, 300)
+		local back = Layout.landingZ(ox, oz + Layout.BackRowZ + 20, 300)
+		expect(front).toBe(oz + Layout.CoastZ + 300)
+		expect(back).toBe(front)
+		-- sehr kurze Würfe landen nie hinter dem Katapult
+		expect(Layout.landingZ(ox, oz + 55, 0)).toBe(oz + 67)
 	end)
 end)
 

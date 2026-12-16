@@ -90,6 +90,12 @@ function Layout.islandSpawn(worldIndex: number, plot: number, islandSize: number
 	return x, y + 4, z - islandSize / 2 - Layout.IslandRim / 2
 end
 
+-- Aufschlag eines Wurfs (z): Weite zählt ab der Küste, egal aus welcher Reihe geworfen wird
+function Layout.landingZ(x: number, z: number, studs: number): number
+	local _, _, oz = Layout.zoneOrigin(Layout.worldIndexAt(x))
+	return math.max(oz + Layout.CoastZ + studs, z + 12)
+end
+
 -- Begrenzung einer Insel für Zutrittskontrolle (inkl. Katapultplattform)
 function Layout.islandBounds(worldIndex: number, plot: number, islandSize: number): (number, number, number, number)
 	local x, _, z = Layout.plotCenter(worldIndex, plot)

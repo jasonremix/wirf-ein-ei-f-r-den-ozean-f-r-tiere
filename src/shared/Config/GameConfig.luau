@@ -53,6 +53,10 @@ GameConfig.Throw = {
 	VisualDivisor = 20,
 	VisualMinTime = 1.8,
 	VisualMaxTime = 5.5,
+	-- Reichweite fremder Würfe (bei bis zu 200 Spielern pro Server)
+	NearRadius = 260, -- Studs um das Katapult: Nachbarn sehen jeden Wurf (Laden, Abschuss, Abbruch)
+	ViewRadius = 900, -- Studs um die Flugbahn: weiter weg wird nichts übertragen
+	FarPerSecond = 3, -- höchstens so viele entfernte Würfe pro Sekunde und Zuschauer
 }
 
 -- Tiere / Inventar
