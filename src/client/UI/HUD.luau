@@ -35,15 +35,16 @@ HUD.onAngle = Signal.new() -- (delta)
 HUD.onAutoAim = Signal.new()
 HUD.onBuildPressed = Signal.new()
 
+-- primary: große Knöpfe links (Handy: gut treffbar); der Rest liegt hinter "Mehr"
 HUD.MENU = {
-	{ id = "eggs", icon = "🥚", caption = "Eier", color = C.orange },
-	{ id = "pets", icon = "🐾", caption = "Tiere", color = C.green },
-	{ id = "upgrades", icon = "🏹", caption = "Werkstatt", color = C.blue },
-	{ id = "island", icon = "🏝️", caption = "Insel", color = C.teal },
-	{ id = "worlds", icon = "🗺️", caption = "Welten", color = C.purple },
-	{ id = "shop", icon = "🛒", caption = "Shop", color = C.pink },
+	{ id = "eggs", icon = "🥚", caption = "Eier", color = C.orange, primary = true },
+	{ id = "pets", icon = "🐾", caption = "Tiere", color = C.green, primary = true },
+	{ id = "upgrades", icon = "🏹", caption = "Werkstatt", color = C.blue, primary = true },
+	{ id = "island", icon = "🏝️", caption = "Insel", color = C.teal, primary = true },
+	{ id = "worlds", icon = "🗺️", caption = "Welten", color = C.purple, primary = true },
+	{ id = "shop", icon = "🛒", caption = "Shop", color = C.pink, primary = true },
+	{ id = "daily", icon = "🎁", caption = "Täglich", color = C.red, primary = true },
 	{ id = "rebirth", icon = "🔄", caption = "Rebirth", color = C.yellow },
-	{ id = "daily", icon = "🎁", caption = "Täglich", color = C.red },
 	{ id = "events", icon = "🎉", caption = "Event", color = C.teal },
 	{ id = "cosmetics", icon = "🎨", caption = "Stil", color = Theme.hex("#FF8AD8") },
 	{ id = "trade", icon = "🤝", caption = "Handel", color = C.orange },
@@ -69,29 +70,54 @@ local function pill(
 ): TextLabel
 	local f = Kit.frame(parent, {
 		name = name,
-		size = UDim2.fromOffset(width, 42),
+		size = UDim2.fromOffset(width, 44),
 		color = C.panel,
-		radius = 21,
+		radius = 22,
 		stroke = true,
 		order = order,
 	})
+	Kit.gradient(f, Color3.new(1, 1, 1), Color3.fromRGB(236, 226, 206))
 	local circle = Kit.frame(f, {
-		size = UDim2.fromOffset(46, 46),
-		pos = UDim2.new(0, -6, 0.5, 0),
+		name = "Icon",
+		size = UDim2.fromOffset(54, 54),
+		pos = UDim2.new(0, -10, 0.5, 0),
 		anchor = Vector2.new(0, 0.5),
 		color = color,
 		stroke = true,
+		z = 2,
 	})
 	Kit.round(circle)
-	Kit.label(circle, icon, { size = UDim2.fromScale(1, 1), textSize = 24 })
+	Kit.new("UIGradient", { Color = Kit.ButtonShade, Rotation = 90 }, circle)
+	Kit.shine(circle, 10, 0.3, 12)
+	Kit.label(circle, icon, { size = UDim2.fromScale(1, 1), textSize = 28, z = 3 })
 	return Kit.label(f, "0", {
 		name = "Value",
-		size = UDim2.new(1, -52, 1, 0),
-		pos = UDim2.fromOffset(46, 0),
-		textSize = 22,
+		size = UDim2.new(1, -58, 1, -6),
+		pos = UDim2.fromOffset(48, 3),
+		textSize = 26,
 		scaled = true,
 		color = C.ink,
 	})
+end
+
+-- Kleiner "+"-Knopf an einer Währung (führt in den Shop)
+local function plusButton(pillValue: TextLabel, tab: string)
+	local f = pillValue.Parent :: Frame
+	local b = Kit.button(f, "+", {
+		name = "Plus",
+		size = UDim2.fromOffset(30, 30),
+		pos = UDim2.new(1, 6, 0.5, 0),
+		anchor = Vector2.new(1, 0.5),
+		color = C.green,
+		textSize = 22,
+		radius = 15,
+		z = 3,
+		onClick = function()
+			Panels.open("shop", { tab = tab })
+		end,
+	})
+	pillValue.Size = UDim2.new(1, -86, 1, -6)
+	return b
 end
 
 local function buildProfile(layer: Frame)
@@ -142,14 +168,15 @@ local function buildCurrencies(layer: Frame)
 		pos = UDim2.new(0.5, 0, 0, Root.topInset + 6),
 		anchor = Vector2.new(0.5, 0),
 	})
-	Kit.list(f, "x", 18, Enum.HorizontalAlignment.Center)
-	refs.coins = pill(f, "Coins", "🪙", C.coin, 190, 1)
-	refs.gems = pill(f, "Gems", "💎", C.gem, 140, 2)
-	refs.rp = pill(f, "RebirthPoints", "🔄", C.rebirth, 110, 3)
+	Kit.list(f, "x", 24, Enum.HorizontalAlignment.Center)
+	refs.coins = pill(f, "Coins", "🪙", C.coin, 200, 1)
+	refs.gems = pill(f, "Gems", "💎", C.gem, 160, 2)
+	refs.rp = pill(f, "RebirthPoints", "🔄", C.rebirth, 116, 3)
 	refs.tokens = pill(f, "Tokens", "🎉", C.teal, 130, 4)
+	refs.gemsPlus = plusButton(refs.gems, "products")
 	refs.rpFrame = refs.rp.Parent
 	refs.tokenFrame = refs.tokens.Parent
-	refs.tokenIcon = (refs.tokens.Parent :: Instance):FindFirstChildOfClass("Frame")
+	refs.tokenIcon = (refs.tokens.Parent :: Instance):FindFirstChild("Icon")
 
 	local sub = Kit.frame(layer, {
 		name = "SubBar",
@@ -186,21 +213,72 @@ local function buildCurrencies(layer: Frame)
 	refs.collect.Visible = false
 end
 
+local MENU_SIZE = 78 -- Hauptknöpfe (auf dem Handy etwa 48 pt)
+local MORE_SIZE = 70
+local MENU_GAP = 10
+
+function HUD.setMoreOpen(open: boolean)
+	local more = refs.more :: Frame?
+	if not more then
+		return
+	end
+	more.Visible = open
+	if open then
+		local sc = more:FindFirstChildOfClass("UIScale") or Kit.new("UIScale", {}, more)
+		sc.Scale = 0.85
+		Kit.tween(sc, 0.16, { Scale = 1 }, Enum.EasingStyle.Back)
+	end
+	if refs.moreButton then
+		(refs.moreButton :: any).Icon.Text = if open then "✖️" else "☰"
+	end
+end
+
 local function buildMenu(layer: Frame)
 	local f = Kit.frame(layer, {
 		name = "Menu",
-		size = UDim2.fromOffset(3 * 64 + 2 * 8, 5 * 72),
-		pos = UDim2.fromOffset(14, Root.topInset + 92),
+		size = UDim2.fromOffset(2 * MENU_SIZE + MENU_GAP, 4 * MENU_SIZE + 3 * MENU_GAP),
+		pos = UDim2.fromOffset(14, Root.topInset + 96),
 	})
-	Kit.grid(f, Vector2.new(64, 64), 8)
+	Kit.grid(f, Vector2.new(MENU_SIZE, MENU_SIZE), MENU_GAP)
+	-- Ausklappfeld für die übrigen Menüs, rechts neben den Hauptknöpfen
+	local more = Kit.frame(layer, {
+		name = "More",
+		size = UDim2.fromOffset(3 * MORE_SIZE + 2 * 10 + 24, 3 * MORE_SIZE + 2 * 10 + 24),
+		pos = UDim2.fromOffset(14 + 2 * MENU_SIZE + MENU_GAP + 12, Root.topInset + 96),
+		color = C.panel,
+		radius = 20,
+		stroke = true,
+		strokeThickness = 4,
+		z = 4,
+	})
+	Kit.padding(more, 12)
+	Kit.grid(more, Vector2.new(MORE_SIZE, MORE_SIZE), 10)
+	more.Visible = false
+	refs.more = more
 	refs.menu = {}
+	local order = 0
 	for i, m in ipairs(HUD.MENU) do
-		local b = Kit.iconButton(f, m.icon, m.caption, m.color, 64, function()
+		local parent = if m.primary then f else more
+		local size = if m.primary then MENU_SIZE else MORE_SIZE
+		local b = Kit.iconButton(parent, m.icon, m.caption, m.color, size, function()
+			HUD.setMoreOpen(false)
 			Panels.toggle(m.id)
 		end)
 		b.LayoutOrder = i
+		if not m.primary then
+			b.ZIndex = 5
+		end
 		refs.menu[m.id] = b
+		order = i
 	end
+	refs.moreButton = Kit.iconButton(f, "☰", "Mehr", Theme.hex("#7C8AA5"), MENU_SIZE, function()
+		HUD.setMoreOpen(not more.Visible)
+	end)
+	refs.moreButton.LayoutOrder = order + 1
+	refs.moreButton.Name = "Menu_Mehr"
+	Panels.opened:Connect(function()
+		HUD.setMoreOpen(false)
+	end)
 	-- Admin-Knopf nur für Admins (der Server setzt das Attribut und prüft jede Aktion selbst)
 	local adminButton = refs.menu.admin
 	local function updateAdmin()
@@ -211,19 +289,20 @@ local function buildMenu(layer: Frame)
 	refs.dailyBadge = Kit.badge(refs.menu.daily)
 	refs.eventBadge = Kit.badge(refs.menu.events)
 	refs.tradeBadge = Kit.badge(refs.menu.trade)
+	refs.moreBadge = Kit.badge(refs.moreButton)
 
-	-- Schnellreise
+	-- Schnellreise: zwei Reihen breiter Knöpfe mit Beschriftung
 	local travel = Kit.frame(layer, {
 		name = "Travel",
-		size = UDim2.fromOffset(3 * 64 + 2 * 8, 48),
-		pos = UDim2.fromOffset(14, Root.topInset + 92 + 5 * 72 + 4),
+		size = UDim2.fromOffset(2 * MENU_SIZE + MENU_GAP, 2 * 46 + 8),
+		pos = UDim2.fromOffset(14, Root.topInset + 96 + 4 * MENU_SIZE + 3 * MENU_GAP + 12),
 	})
-	Kit.list(travel, "x", 8)
-	local function travelButton(icon: string, target: string, color: Color3, order: number): TextButton
-		local b = Kit.button(travel, icon, {
-			size = UDim2.fromOffset(48, 46),
+	Kit.grid(travel, Vector2.new(MENU_SIZE, 46), 8).CellPadding = UDim2.fromOffset(MENU_GAP, 8)
+	local function travelButton(text: string, target: string, color: Color3, order: number): TextButton
+		local b = Kit.button(travel, text, {
+			size = UDim2.fromOffset(MENU_SIZE, 46),
 			color = color,
-			textSize = 22,
+			textSize = 16,
 			order = order,
 			onClick = function()
 				Net.callOnce("Teleport", target)
@@ -232,14 +311,14 @@ local function buildMenu(layer: Frame)
 		b.Name = "Travel_" .. target
 		return b
 	end
-	travelButton("🏹", "catapult", C.blue, 1)
-	travelButton("🏠", "home", C.green, 2)
-	travelButton("⚓", "hub", C.purple, 3)
-	refs.build = Kit.button(travel, "🔨", {
+	travelButton("🏹 Wurf", "catapult", C.blue, 1)
+	travelButton("🏠 Heim", "home", C.green, 2)
+	travelButton("⚓ Hafen", "hub", C.purple, 3)
+	refs.build = Kit.button(travel, "🔨 Bauen", {
 		name = "Build",
-		size = UDim2.fromOffset(48, 46),
+		size = UDim2.fromOffset(MENU_SIZE, 46),
 		color = C.orange,
-		textSize = 22,
+		textSize = 16,
 		order = 4,
 		onClick = function()
 			HUD.onBuildPressed:Fire()
@@ -756,6 +835,8 @@ local function onHeartbeat(dt: number)
 	updateEvent()
 	updateLive()
 	updateDaily()
+	-- Hinweis auf "Mehr", solange dahinter etwas wartet
+	refs.moreBadge.Visible = refs.eventBadge.Visible or refs.tradeBadge.Visible
 end
 
 local initialized = false

@@ -82,28 +82,54 @@ local function build(entry: Entry): Frame
 	window.Visible = false
 	-- Passt die Größe an, falls der Bildschirm in Design-Pixeln kleiner ist
 	Kit.new("UISizeConstraint", { MaxSize = Vector2.new(size.X, size.Y) }, window)
-	local header = Kit.frame(window, { name = "Header", size = UDim2.new(1, 0, 0, 62), color = def.color })
+	local header = Kit.frame(window, { name = "Header", size = UDim2.new(1, 0, 0, 64), color = def.color })
 	Kit.corner(header, 20)
-	Kit.gradient(header, Color3.new(1, 1, 1), Color3.fromRGB(215, 215, 215))
+	Kit.new("UIGradient", {
+		Rotation = 90,
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.new(1, 1, 1)),
+			ColorSequenceKeypoint.new(0.55, Color3.fromRGB(232, 232, 232)),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(196, 196, 196)),
+		}),
+	}, header)
 	-- untere Ecken des Kopfes eckig halten
-	Kit.frame(header, { size = UDim2.new(1, 0, 0, 20), pos = UDim2.new(0, 0, 1, -20), color = def.color })
-	Kit.label(header, def.icon .. "  " .. def.title, {
+	local foot = Kit.frame(
+		header,
+		{ name = "Foot", size = UDim2.new(1, 0, 0, 20), pos = UDim2.new(0, 0, 1, -20), color = def.color }
+	)
+	Kit.gradient(foot, Color3.fromRGB(214, 214, 214), Color3.fromRGB(196, 196, 196))
+	Kit.shine(header, 14, 0.3, 12)
+	-- dunkle Trennlinie zwischen Kopf und Inhalt
+	Kit.frame(header, {
+		name = "Edge",
+		size = UDim2.new(1, 0, 0, 4),
+		pos = UDim2.new(0, 0, 1, 0),
+		color = C.outline,
+		z = 2,
+	})
+	local title = Kit.label(header, def.icon .. "  " .. def.title, {
 		name = "Title",
-		size = UDim2.new(1, -140, 1, 0),
-		pos = UDim2.fromOffset(20, 0),
+		size = UDim2.new(1, -140, 1, -6),
+		pos = UDim2.fromOffset(22, 3),
 		align = "left",
-		textSize = 30,
+		textSize = 34,
 		color = C.white,
 		stroke = true,
 		z = 2,
 	})
-	Kit.button(header, "✕", {
-		size = UDim2.fromOffset(46, 46),
-		pos = UDim2.new(1, -10, 0.5, 0),
-		anchor = Vector2.new(1, 0.5),
+	local ts = title:FindFirstChildOfClass("UIStroke")
+	if ts then
+		ts.Thickness = 3
+	end
+	-- runder Schließen-Knopf, der über die Ecke ragt
+	Kit.button(window, "✕", {
+		size = UDim2.fromOffset(54, 54),
+		pos = UDim2.new(1, 14, 0, -14),
+		anchor = Vector2.new(1, 0),
 		color = C.red,
-		textSize = 24,
-		z = 3,
+		textSize = 28,
+		radius = 27,
+		z = 6,
 		onClick = function()
 			Panels.close()
 		end,
@@ -111,8 +137,8 @@ local function build(entry: Entry): Frame
 		"Close"
 	local body = Kit.frame(window, {
 		name = "Body",
-		size = UDim2.new(1, -28, 1, -84),
-		pos = UDim2.fromOffset(14, 72),
+		size = UDim2.new(1, -28, 1, -88),
+		pos = UDim2.fromOffset(14, 78),
 	})
 	entry.window = window
 	entry.api = def.build(body, window)

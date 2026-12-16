@@ -114,4 +114,14 @@ function Format.chance(percent: number): string
 	return Format.percent(percent / 100)
 end
 
+-- Großbuchstaben inklusive deutscher Umlaute (string.upper kennt nur ASCII)
+local UMLAUTS = { ["ä"] = "Ä", ["ö"] = "Ö", ["ü"] = "Ü" }
+function Format.upper(s: string): string
+	local out = string.upper(s)
+	for lower, upper in pairs(UMLAUTS) do
+		out = string.gsub(out, lower, upper)
+	end
+	return out
+end
+
 return Format

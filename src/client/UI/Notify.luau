@@ -363,7 +363,7 @@ function Notify.hatch(result: any)
 	})
 	local top = Kit.frame(card, { size = UDim2.new(1, 0, 0, 34), color = rColor })
 	Kit.corner(top, 14)
-	Kit.label(top, (if hatch.new then "NEU! • " else "") .. rarity.name:upper(), {
+	Kit.label(top, (if hatch.new then "NEU! • " else "") .. Format.upper(rarity.name), {
 		name = "Rarity",
 		size = UDim2.fromScale(1, 1),
 		textSize = 20,
@@ -564,7 +564,7 @@ function Notify.reveal(o: RevealOpts): (() -> ())?
 		order = 1,
 		z = 64,
 	})
-	Kit.label(info, rarity.name:upper(), {
+	Kit.label(info, Format.upper(rarity.name), {
 		name = "Rarity",
 		size = UDim2.new(1, 0, 0, 34),
 		textSize = 30,

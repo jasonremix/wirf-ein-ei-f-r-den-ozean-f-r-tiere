@@ -190,6 +190,7 @@ function Upgrades.def()
 						pos = UDim2.fromOffset(68, 30),
 						align = "left",
 						textSize = 13,
+						scaled = true,
 						font = Theme.FontBody,
 						color = C.inkSoft,
 					})
