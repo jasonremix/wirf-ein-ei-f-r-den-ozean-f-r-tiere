@@ -38,6 +38,7 @@ type Builder = {
 	) -> BasePart,
 	spec: any,
 	c: { [string]: Color3 },
+	bodyY: number?,
 }
 
 local function rad(x: number, y: number, z: number): Vector3
@@ -47,20 +48,92 @@ end
 ------------------------------------------------------------------------------------------
 -- Gemeinsame Merkmale
 ------------------------------------------------------------------------------------------
-local function eyes(b: Builder, center: Vector3, spread: number, size: number)
-	local eyeColor = b.c.eyes
+local BLUSH = Color3.fromRGB(255, 120, 160)
+local MOUTH = Color3.fromRGB(80, 35, 40)
+
+-- Punkt auf der Vorderseite (-Z) eines Ellipsoids mit Mittelpunkt c und Halbachsen h
+local function surf(c: Vector3, h: Vector3, dx: number, dy: number): Vector3
+	local k = 1 - (dx / h.X) ^ 2 - (dy / h.Y) ^ 2
+	return c + Vector3.new(dx, dy, -h.Z * math.sqrt(math.max(k, 0)))
+end
+
+-- Großes glänzendes Auge mit zwei Lichtpunkten (Lichtpunkte immer oben links, wie bei Stickern)
+local function eye(b: Builder, pos: Vector3, size: number)
+	b.add("Eye", "ellipsoid", Vector3.new(size, size * 1.22, size * 0.5), pos, nil, "fixed", b.c.eyes)
+	b.add(
+		"Shine",
+		"ball",
+		Vector3.one * size * 0.42,
+		pos + Vector3.new(size * 0.17, size * 0.27, -size * 0.2),
+		nil,
+		"fixed",
+		WHITE
+	)
+	b.add(
+		"Shine",
+		"ball",
+		Vector3.one * size * 0.2,
+		pos + Vector3.new(-size * 0.16, -size * 0.24, -size * 0.19),
+		nil,
+		"fixed",
+		WHITE
+	)
+end
+
+-- Lächeln aus zwei schrägen Strichen (äußere Enden oben)
+local function smile(b: Builder, pos: Vector3, width: number, tilt: number?)
 	for _, sx in ipairs({ -1, 1 }) do
-		local pos = center + Vector3.new(sx * spread, 0, 0)
-		b.add("Eye", "ellipsoid", Vector3.new(size, size * 1.15, size * 0.6), pos, nil, "fixed", eyeColor)
 		b.add(
-			"Shine",
-			"ball",
-			Vector3.new(size * 0.35, size * 0.35, size * 0.35),
-			pos + Vector3.new(sx * size * 0.12, size * 0.22, -size * 0.28),
-			nil,
+			"Mouth",
+			"block",
+			Vector3.new(width * 0.55, math.min(width * 0.14, 0.07), math.min(width * 0.14, 0.07)),
+			pos + Vector3.new(sx * width * 0.22, 0, 0),
+			rad(0, 0, sx * (tilt or 28)),
 			"fixed",
-			WHITE
+			MOUTH
 		)
+	end
+end
+
+-- Kawaii-Gesicht auf einem Kopf-Ellipsoid (Mittelpunkt c, Halbachsen h): Augen, Wangen, Mund.
+-- o.mouth: eigener Mundpunkt (z. B. auf der Schnauze), o.noMouth / o.noBlush schalten Teile ab.
+type FaceOpts = {
+	spread: number,
+	y: number,
+	size: number,
+	mouthY: number?,
+	mouth: Vector3?,
+	noMouth: boolean?,
+	noBlush: boolean?,
+}
+local function face(b: Builder, c: Vector3, h: Vector3, o: FaceOpts)
+	for _, sx in ipairs({ -1, 1 }) do
+		local pos = surf(c, h, sx * o.spread, o.y) + Vector3.new(0, 0, o.size * 0.1)
+		eye(b, pos, o.size)
+		if not o.noBlush then
+			local bx = sx * math.min(o.spread + o.size * 0.62, h.X * 0.86)
+			local blush = b.add(
+				"Blush",
+				"ellipsoid",
+				Vector3.new(o.size * 0.8, o.size * 0.4, o.size * 0.3),
+				surf(c, h, bx, o.y - o.size * 0.8) + Vector3.new(0, 0, o.size * 0.06),
+				nil,
+				"fixed",
+				BLUSH
+			)
+			blush.Transparency = 0.1
+		end
+	end
+	if not o.noMouth then
+		local m = o.mouth or surf(c, h, 0, o.mouthY or (o.y - o.size * 1.1))
+		smile(b, m, o.size * 0.75)
+	end
+end
+
+-- Einfache Augen ohne Wangen/Mund (Sonderformen)
+local function eyes(b: Builder, center: Vector3, spread: number, size: number)
+	for _, sx in ipairs({ -1, 1 }) do
+		eye(b, center + Vector3.new(sx * spread, 0, 0), size)
 	end
 end
 
@@ -397,67 +470,71 @@ end
 local Types: { [string]: (b: Builder) -> (Vector3, number, boolean) } = {}
 
 Types.quadruped = function(b)
+	-- Chibi-Proportionen: großer Kopf, runder Körper, kurze dicke Beine
 	local s = b.spec
-	local legH = if s.legs == "short" then 0.45 elseif s.legs == "long" then 1.1 else 0.75
-	local bodyY = legH + 0.45
-	local bodySize = Vector3.new(1.25, 1.0, 1.85)
-	b.add("Body", "ellipsoid", bodySize, Vector3.new(0, bodyY, 0), nil, "body")
+	local legH = if s.legs == "short" then 0.38 elseif s.legs == "long" then 0.85 else 0.55
+	local bodyY = legH + 0.5
+	b.bodyY = bodyY
+	local bodySize = Vector3.new(1.3, 1.05, 1.7)
+	b.add("Body", "ellipsoid", bodySize, Vector3.new(0, bodyY, 0.1), nil, "body")
 	if s.belly then
-		b.add("Belly", "ellipsoid", Vector3.new(0.95, 0.7, 1.5), Vector3.new(0, bodyY - 0.18, -0.05), nil, "belly")
+		b.add("Belly", "ellipsoid", Vector3.new(1.0, 0.75, 1.35), Vector3.new(0, bodyY - 0.2, 0.05), nil, "belly")
 	end
-	spots(b, s.pattern, Vector3.new(0, bodyY, 0), bodySize)
+	spots(b, s.pattern, Vector3.new(0, bodyY, 0.1), bodySize)
 	for _, sx in ipairs({ -1, 1 }) do
 		for _, sz in ipairs({ -1, 1 }) do
 			b.add(
 				"Leg",
-				"cylinder",
-				Vector3.new(legH + 0.2, 0.34, 0.34),
-				Vector3.new(sx * 0.38, legH / 2, sz * 0.58),
-				rad(0, 0, 90),
+				"ellipsoid",
+				Vector3.new(0.5, legH + 0.55, 0.52),
+				Vector3.new(sx * 0.4, legH / 2 + 0.2, sz * 0.55 + 0.1),
+				nil,
 				"body"
 			)
 			b.add(
 				"Paw",
 				"ellipsoid",
-				Vector3.new(0.4, 0.2, 0.46),
-				Vector3.new(sx * 0.38, 0.1, sz * 0.58 - 0.05),
+				Vector3.new(0.52, 0.26, 0.58),
+				Vector3.new(sx * 0.4, 0.13, sz * 0.55 + 0.04),
 				nil,
 				if s.belly then "belly" else "accent"
 			)
 		end
 	end
 	local neck = if b.spec.type == "dragon" then 0.45 else 0
-	local head = Vector3.new(0, bodyY + 0.75 + neck, -1.05 - neck * 0.4)
+	local head = Vector3.new(0, bodyY + 0.85 + neck, -0.95 - neck * 0.4)
 	if neck > 0 then
 		b.add(
 			"Neck",
 			"ellipsoid",
-			Vector3.new(0.6, 1.2, 0.6),
-			Vector3.new(0, bodyY + 0.5, -0.8),
+			Vector3.new(0.65, 1.25, 0.65),
+			Vector3.new(0, bodyY + 0.55, -0.75),
 			rad(-30, 0, 0),
 			"body"
 		)
 	end
-	local r = 0.5
-	b.add("Head", "ellipsoid", Vector3.new(1.0, 0.95, 0.95), head, nil, "body")
-	b.add(
-		"Snout",
-		"ellipsoid",
-		Vector3.new(0.55, 0.42, 0.5),
-		head + Vector3.new(0, -0.15, -0.42),
-		nil,
-		if s.belly then "belly" else "accent"
-	)
-	b.add("Nose", "ball", Vector3.new(0.16, 0.16, 0.16), head + Vector3.new(0, -0.05, -0.68), nil, "fixed", BLACK)
-	eyes(b, head + Vector3.new(0, 0.12, -0.42), 0.22, 0.2)
+	local r = 0.64
+	local half = Vector3.new(0.65, 0.6, 0.6)
+	b.add("Head", "ellipsoid", half * 2, head, nil, "body")
+	local snout = head + Vector3.new(0, -0.28, -0.5)
+	local snoutHalf = Vector3.new(0.31, 0.21, 0.23)
+	b.add("Snout", "ellipsoid", snoutHalf * 2, snout, nil, if s.belly then "belly" else "accent")
+	b.add("Nose", "ellipsoid", Vector3.new(0.22, 0.15, 0.14), surf(snout, snoutHalf, 0, 0.1), nil, "fixed", BLACK)
+	face(b, head, half, {
+		spread = 0.28,
+		y = 0.1,
+		size = 0.3,
+		mouth = surf(snout, snoutHalf, 0, -0.1) + Vector3.new(0, 0, -0.01),
+		noMouth = s.beak ~= nil,
+	})
 	ears(b, s.ears, head, r)
 	horns(b, s.horns, head, r)
 	if s.mane then
 		b.add(
 			"Mane",
 			"ellipsoid",
-			Vector3.new(1.25, 1.2, 0.75),
-			Vector3.new(0, bodyY + 0.45, -0.72),
+			Vector3.new(1.45, 1.35, 0.8),
+			Vector3.new(0, bodyY + 0.5, -0.6),
 			rad(-15, 0, 0),
 			"accent"
 		)
@@ -467,8 +544,8 @@ Types.quadruped = function(b)
 			b.add(
 				"Tusk",
 				"cylinder",
-				Vector3.new(0.45, 0.1, 0.1),
-				head + Vector3.new(sx * 0.15, -0.45, -0.55),
+				Vector3.new(0.4, 0.11, 0.11),
+				head + Vector3.new(sx * 0.22, -0.5, -0.6),
 				rad(0, 0, 90),
 				"fixed",
 				WHITE
@@ -479,8 +556,8 @@ Types.quadruped = function(b)
 		b.add(
 			"Beak",
 			"wedge",
-			Vector3.new(0.3, 0.3, 0.5),
-			head + Vector3.new(0, -0.05, -0.65),
+			Vector3.new(0.32, 0.3, 0.5),
+			head + Vector3.new(0, -0.15, -0.8),
 			rad(0, 180, 0),
 			"fixed",
 			Color3.fromRGB(255, 190, 50)
@@ -493,7 +570,7 @@ Types.quadruped = function(b)
 		b.add(
 			"Tail",
 			"cylinder",
-			Vector3.new(len, 0.22, 0.22),
+			Vector3.new(len, 0.26, 0.26),
 			tailBase + Vector3.new(0, 0.25, len * 0.4),
 			rad(0, 90, -35),
 			"body"
@@ -501,7 +578,7 @@ Types.quadruped = function(b)
 		b.add(
 			"TailTip",
 			"ellipsoid",
-			Vector3.new(0.32, 0.32, 0.4),
+			Vector3.new(0.38, 0.38, 0.46),
 			tailBase + Vector3.new(0, 0.55, len * 0.8),
 			nil,
 			"accent"
@@ -510,16 +587,23 @@ Types.quadruped = function(b)
 		b.add(
 			"Tail",
 			"ellipsoid",
-			Vector3.new(0.55, 0.55, 1.15),
+			Vector3.new(0.6, 0.6, 1.2),
 			tailBase + Vector3.new(0, 0.35, 0.4),
 			rad(35, 0, 0),
 			"body"
 		)
-		b.add("TailTip", "ellipsoid", Vector3.new(0.4, 0.4, 0.4), tailBase + Vector3.new(0, 0.72, 0.82), nil, "accent")
+		b.add(
+			"TailTip",
+			"ellipsoid",
+			Vector3.new(0.44, 0.44, 0.44),
+			tailBase + Vector3.new(0, 0.74, 0.84),
+			nil,
+			"accent"
+		)
 	elseif s.tail == "short" then
-		b.add("Tail", "ball", Vector3.new(0.38, 0.38, 0.38), tailBase + Vector3.new(0, 0.1, 0.05), nil, "belly")
+		b.add("Tail", "ball", Vector3.new(0.42, 0.42, 0.42), tailBase + Vector3.new(0, 0.1, 0.05), nil, "belly")
 	end
-	wings(b, s.wings, Vector3.new(0, bodyY + 0.35, -0.1), if b.spec.type == "dragon" then 1.25 else 1)
+	wings(b, s.wings, Vector3.new(0, bodyY + 0.35, -0.05), if b.spec.type == "dragon" then 1.25 else 1)
 	return head, r, false
 end
 
@@ -530,12 +614,13 @@ Types.dragon = function(b)
 	end
 	local head, r, hover = Types.quadruped(b)
 	-- Rückenzacken
+	local y = (b.bodyY or 1) + 0.55
 	for i = 0, 3 do
 		b.add(
 			"Spike",
 			"wedge",
-			Vector3.new(0.12, 0.32, 0.3),
-			Vector3.new(0, 1.85 - i * 0.05, -0.5 + i * 0.4),
+			Vector3.new(0.14, 0.34, 0.32),
+			Vector3.new(0, y - i * 0.04, -0.35 + i * 0.36),
 			nil,
 			"accent"
 		)
@@ -578,19 +663,20 @@ Types.biped = function(b)
 			if s.belly then "belly" else "accent"
 		)
 	end
-	local head = Vector3.new(0, 2.5, -0.05)
-	local r = 0.55
-	b.add("Head", "ellipsoid", Vector3.new(1.15, 1.05, 1.05), head, nil, "body")
-	b.add(
-		"Face",
-		"ellipsoid",
-		Vector3.new(0.75, 0.6, 0.4),
-		head + Vector3.new(0, -0.1, -0.38),
-		nil,
-		if s.belly then "belly" else "accent"
-	)
-	b.add("Nose", "ball", Vector3.new(0.15, 0.15, 0.15), head + Vector3.new(0, -0.08, -0.6), nil, "fixed", BLACK)
-	eyes(b, head + Vector3.new(0, 0.15, -0.45), 0.22, 0.2)
+	local head = Vector3.new(0, 2.6, -0.05)
+	local r = 0.68
+	local half = Vector3.new(0.7, 0.64, 0.62)
+	b.add("Head", "ellipsoid", half * 2, head, nil, "body")
+	local muzzle = head + Vector3.new(0, -0.22, -0.46)
+	local muzzleHalf = Vector3.new(0.4, 0.28, 0.2)
+	b.add("Face", "ellipsoid", muzzleHalf * 2, muzzle, nil, if s.belly then "belly" else "accent")
+	b.add("Nose", "ellipsoid", Vector3.new(0.22, 0.15, 0.14), surf(muzzle, muzzleHalf, 0, 0.08), nil, "fixed", BLACK)
+	face(b, head, half, {
+		spread = 0.27,
+		y = 0.16,
+		size = 0.32,
+		mouth = surf(muzzle, muzzleHalf, 0, -0.1) + Vector3.new(0, 0, -0.01),
+	})
 	ears(b, s.ears, head, r)
 	horns(b, s.horns, head, r)
 	if s.tail == "long" then
@@ -634,16 +720,16 @@ Types.bird = function(b)
 			"body"
 		)
 	end
-	local r = 0.42
-	b.add("Head", "ball", Vector3.new(0.85, 0.85, 0.85), head, nil, "body")
-	eyes(b, head + Vector3.new(0, 0.1, -0.33), 0.2, 0.17)
+	local r = 0.5
+	b.add("Head", "ball", Vector3.new(1.0, 1.0, 1.0), head, nil, "body")
+	face(b, head, Vector3.new(0.5, 0.5, 0.5), { spread = 0.21, y = 0.1, size = 0.25, noMouth = true })
 	local beakColor = b.c.accentRaw
 	if s.beak == "short" then
 		b.add(
 			"Beak",
 			"wedge",
 			Vector3.new(0.26, 0.22, 0.38),
-			head + Vector3.new(0, -0.08, -0.55),
+			head + Vector3.new(0, -0.12, -0.6),
 			rad(0, 180, 0),
 			"fixed",
 			Color3.fromRGB(255, 180, 40)
@@ -653,7 +739,7 @@ Types.bird = function(b)
 			"Beak",
 			"cylinder",
 			Vector3.new(0.8, 0.1, 0.1),
-			head + Vector3.new(0, -0.2, -0.65),
+			head + Vector3.new(0, -0.22, -0.75),
 			rad(0, 90, -25),
 			"fixed",
 			beakColor
@@ -663,7 +749,7 @@ Types.bird = function(b)
 			"Beak",
 			"ellipsoid",
 			Vector3.new(0.42, 0.45, 1.05),
-			head + Vector3.new(0, -0.08, -0.75),
+			head + Vector3.new(0, -0.12, -0.85),
 			rad(-10, 0, 0),
 			"fixed",
 			beakColor
@@ -729,7 +815,8 @@ Types.fish = function(b)
 			b.add("Horn", "ellipsoid", Vector3.new(0.18, 0.12, 0.5), Vector3.new(sx * 0.35, y, -0.95), nil, "body")
 		end
 		head = Vector3.new(0, y + 0.1, -0.6)
-		eyes(b, Vector3.new(0, y + 0.18, -0.7), 0.4, 0.16)
+		eyes(b, Vector3.new(0, y + 0.2, -0.7), 0.4, 0.22)
+		smile(b, Vector3.new(0, y - 0.02, -0.86), 0.2)
 		b.add("Tail", "cylinder", Vector3.new(1.8, 0.08, 0.08), Vector3.new(0, y, 1.6), rad(0, 90, 0), "body")
 		return head, 0.4, true
 	end
@@ -739,7 +826,7 @@ Types.fish = function(b)
 	end
 	spots(b, s.pattern, Vector3.new(0, y, 0), Vector3.new(0.95, 1.05, 2.3))
 	head = Vector3.new(0, y + 0.1, -0.75)
-	eyes(b, Vector3.new(0, y + 0.18, -0.85), 0.4, 0.18)
+	face(b, Vector3.new(0, y, 0), Vector3.new(0.475, 0.525, 1.15), { spread = 0.24, y = 0.14, size = 0.26 })
 	b.add("Fin", "wedge", Vector3.new(0.1, 0.55, 0.7), Vector3.new(0, y + 0.7, 0.1), nil, "body")
 	for _, sx in ipairs({ -1, 1 }) do
 		b.add(
@@ -814,7 +901,20 @@ Types.crab = function(b)
 			)
 		end
 	end
-	eyes(b, Vector3.new(0, 1.25, -0.38), 0.22, 0.2)
+	eyes(b, Vector3.new(0, 1.28, -0.4), 0.22, 0.27)
+	smile(b, surf(Vector3.new(0, 0.55, 0), Vector3.new(0.775, 0.325, 0.575), 0, -0.02), 0.24)
+	for _, sx in ipairs({ -1, 1 }) do
+		local blush = b.add(
+			"Blush",
+			"ellipsoid",
+			Vector3.new(0.24, 0.12, 0.08),
+			surf(Vector3.new(0, 0.55, 0), Vector3.new(0.775, 0.325, 0.575), sx * 0.42, 0.02),
+			nil,
+			"fixed",
+			BLUSH
+		)
+		blush.Transparency = 0.1
+	end
 	return Vector3.new(0, 1.0, -0.3), 0.35, false
 end
 
@@ -831,9 +931,10 @@ Types.turtle = function(b)
 			"body"
 		)
 	end
-	local head = Vector3.new(0, 0.7, -1.25)
-	b.add("Head", "ellipsoid", Vector3.new(0.62, 0.58, 0.72), head, nil, "body")
-	eyes(b, head + Vector3.new(0, 0.1, -0.28), 0.18, 0.15)
+	local head = Vector3.new(0, 0.78, -1.3)
+	local half = Vector3.new(0.42, 0.39, 0.42)
+	b.add("Head", "ellipsoid", half * 2, head, nil, "body")
+	face(b, head, half, { spread = 0.17, y = 0.08, size = 0.22, mouthY = -0.14 })
 	for _, sx in ipairs({ -1, 1 }) do
 		for _, sz in ipairs({ -1, 1 }) do
 			b.add(
@@ -867,7 +968,12 @@ Types.octopus = function(b)
 		)
 		b.add("TentacleTip", "ball", Vector3.new(0.24, 0.24, 0.24), Vector3.new(0, 0.05, 0) + dir * 1.0, nil, "accent")
 	end
-	eyes(b, Vector3.new(0, y - 0.1, -0.66), 0.3, 0.3)
+	face(
+		b,
+		Vector3.new(0, y, 0),
+		Vector3.new(0.725, 0.8, 0.7),
+		{ spread = 0.3, y = -0.08, size = 0.38, mouthY = -0.45 }
+	)
 	return Vector3.new(0, y, 0), 0.75, false
 end
 
@@ -877,18 +983,19 @@ Types.seal = function(b)
 	if s.belly then
 		b.add("Belly", "ellipsoid", Vector3.new(0.9, 0.7, 1.7), Vector3.new(0, 0.48, -0.05), rad(-12, 0, 0), "belly")
 	end
-	local head = Vector3.new(0, 1.35, -0.85)
-	b.add("Head", "ellipsoid", Vector3.new(0.9, 0.85, 0.85), head, nil, "body")
-	b.add(
-		"Snout",
-		"ellipsoid",
-		Vector3.new(0.55, 0.35, 0.4),
-		head + Vector3.new(0, -0.15, -0.38),
-		nil,
-		if s.belly then "belly" else "body"
-	)
-	b.add("Nose", "ball", Vector3.new(0.14, 0.14, 0.14), head + Vector3.new(0, -0.05, -0.6), nil, "fixed", BLACK)
-	eyes(b, head + Vector3.new(0, 0.12, -0.37), 0.2, 0.18)
+	local head = Vector3.new(0, 1.42, -0.85)
+	local half = Vector3.new(0.53, 0.5, 0.5)
+	b.add("Head", "ellipsoid", half * 2, head, nil, "body")
+	local snout = head + Vector3.new(0, -0.2, -0.42)
+	local snoutHalf = Vector3.new(0.3, 0.19, 0.2)
+	b.add("Snout", "ellipsoid", snoutHalf * 2, snout, nil, if s.belly then "belly" else "body")
+	b.add("Nose", "ellipsoid", Vector3.new(0.2, 0.13, 0.12), surf(snout, snoutHalf, 0, 0.08), nil, "fixed", BLACK)
+	face(b, head, half, {
+		spread = 0.22,
+		y = 0.12,
+		size = 0.27,
+		mouth = surf(snout, snoutHalf, 0, -0.08) + Vector3.new(0, 0, -0.01),
+	})
 	for _, sx in ipairs({ -1, 1 }) do
 		b.add(
 			"Flipper",
@@ -920,47 +1027,63 @@ Types.frog = function(b)
 	for _, sx in ipairs({ -1, 1 }) do
 		local e = Vector3.new(sx * 0.38, 1.05, -0.32)
 		b.add("EyeBump", "ball", Vector3.new(0.5, 0.5, 0.5), e, nil, "body")
-		b.add("Eye", "ball", Vector3.new(0.32, 0.32, 0.32), e + Vector3.new(0, 0.05, -0.15), nil, "fixed", b.c.eyes)
-		b.add("Pupil", "ellipsoid", Vector3.new(0.2, 0.12, 0.08), e + Vector3.new(0, 0.05, -0.31), nil, "fixed", BLACK)
+		b.add("Eye", "ball", Vector3.new(0.36, 0.36, 0.36), e + Vector3.new(0, 0.05, -0.13), nil, "fixed", b.c.eyes)
+		b.add("Pupil", "ellipsoid", Vector3.new(0.24, 0.26, 0.1), e + Vector3.new(0, 0.05, -0.3), nil, "fixed", BLACK)
+		b.add("Shine", "ball", Vector3.one * 0.1, e + Vector3.new(0.05, 0.12, -0.35), nil, "fixed", WHITE)
 		b.add("Leg", "ellipsoid", Vector3.new(0.45, 0.35, 0.9), Vector3.new(sx * 0.6, 0.2, 0.35), nil, "body")
 		b.add("Hand", "ellipsoid", Vector3.new(0.3, 0.15, 0.35), Vector3.new(sx * 0.45, 0.08, -0.55), nil, "belly")
 	end
-	b.add("Mouth", "block", Vector3.new(0.7, 0.04, 0.05), Vector3.new(0, 0.62, -0.67), nil, "fixed", BLACK)
+	local bodyC, bodyH = Vector3.new(0, 0.55, 0), Vector3.new(0.675, 0.475, 0.675)
+	smile(b, surf(bodyC, bodyH, 0, 0.04), 0.46, 14)
+	for _, sx in ipairs({ -1, 1 }) do
+		local blush = b.add(
+			"Blush",
+			"ellipsoid",
+			Vector3.new(0.26, 0.13, 0.08),
+			surf(bodyC, bodyH, sx * 0.44, 0.02),
+			nil,
+			"fixed",
+			BLUSH
+		)
+		blush.Transparency = 0.1
+	end
 	return Vector3.new(0, 0.95, -0.2), 0.45, false
 end
 
 Types.snake = function(b)
+	-- zusammengerollt wie eine Zimtschnecke: überlappende Kugeln in zwei Windungen
 	local s = b.spec
-	local n = 12
+	local n = 16
 	for i = 0, n - 1 do
-		local t = i / n
-		local a = t * math.pi * 3.2
-		local r = 0.9 - t * 0.35
-		local y = 0.25 + t * 0.6
+		local t = i / (n - 1)
+		local a = t * math.pi * 3.6
+		local r = 0.85 - t * 0.45
+		local d = 0.78 - t * 0.26
 		b.add(
 			"Coil",
 			"ball",
-			Vector3.new(0.6, 0.6, 0.6) * (1.05 - t * 0.3),
-			Vector3.new(math.cos(a) * r, y, math.sin(a) * r),
+			Vector3.one * d,
+			Vector3.new(math.cos(a) * r, 0.32 + t * 0.5, math.sin(a) * r),
 			nil,
-			if i % 3 == 0 and s.pattern then "accent" else "body"
+			if i % 4 == 2 and s.pattern then "accent" else "body"
 		)
 	end
-	b.add("Neck", "cylinder", Vector3.new(0.9, 0.36, 0.36), Vector3.new(0, 1.25, -0.3), rad(0, 90, 70), "body")
-	local head = Vector3.new(0, 1.7, -0.5)
-	b.add("Head", "ellipsoid", Vector3.new(0.7, 0.45, 0.9), head, nil, "body")
-	b.add("Jaw", "ellipsoid", Vector3.new(0.55, 0.25, 0.7), head + Vector3.new(0, -0.15, -0.05), nil, "belly")
-	eyes(b, head + Vector3.new(0, 0.15, -0.3), 0.22, 0.14)
+	b.add("Neck", "ball", Vector3.one * 0.52, Vector3.new(0, 1.05, -0.12), nil, "body")
+	b.add("Neck", "ball", Vector3.one * 0.46, Vector3.new(0, 1.38, -0.3), nil, "body")
+	local head = Vector3.new(0, 1.72, -0.5)
+	local half = Vector3.new(0.45, 0.33, 0.48)
+	b.add("Head", "ellipsoid", half * 2, head, nil, "body")
+	face(b, head, half, { spread = 0.2, y = 0.1, size = 0.25, mouthY = -0.13 })
 	b.add(
 		"Tongue",
 		"block",
-		Vector3.new(0.06, 0.03, 0.45),
-		head + Vector3.new(0, -0.12, -0.6),
+		Vector3.new(0.07, 0.03, 0.32),
+		surf(head, half, 0, -0.18) + Vector3.new(0, 0, -0.14),
 		nil,
 		"fixed",
-		Color3.fromRGB(230, 40, 60)
+		Color3.fromRGB(230, 60, 90)
 	)
-	return head, 0.35, false
+	return head, 0.4, false
 end
 
 Types.jelly = function(b)
@@ -981,7 +1104,12 @@ Types.jelly = function(b)
 		)
 		p.Transparency = 0.2
 	end
-	eyes(b, Vector3.new(0, y + 0.05, -0.78), 0.25, 0.18)
+	face(
+		b,
+		Vector3.new(0, y, 0),
+		Vector3.new(0.85, 0.6, 0.85),
+		{ spread = 0.26, y = -0.04, size = 0.27, mouthY = -0.3 }
+	)
 	return Vector3.new(0, y, 0), 0.8, true
 end
 
@@ -1013,6 +1141,16 @@ Types.spirit = function(b)
 			b.c.eyes
 		)
 		e.Material = Enum.Material.Neon
+		local blush = b.add(
+			"Blush",
+			"ellipsoid",
+			Vector3.new(0.24, 0.12, 0.08),
+			surf(Vector3.new(0, y, 0), Vector3.new(0.675, 0.725, 0.675), sx * 0.42, -0.14),
+			nil,
+			"fixed",
+			BLUSH
+		)
+		blush.Transparency = 0.15
 	end
 	return Vector3.new(0, y, 0), 0.7, true
 end
@@ -1135,10 +1273,35 @@ function AnimalModels.build(animalId: string, evo: number?, sizeFactor: number?)
 	elseif e == 3 then
 		Util.particles(fxPart :: Instance, "rainbow", nil, 1)
 	end
+	-- Seltenheit sichtbar machen: Glitzer ab Episch, Leuchtring am Boden ab Mythisch,
+	-- Regenbogen-Ring bei Geheim/Exklusiv (Entwicklungsstufen haben eigene Effekte)
 	local rarity = Rarities.ById[animal.rarity]
-	if rarity and rarity.effect == "aura" and e == 0 then
-		Util.particles(fxPart :: Instance, "sparkle", Util.color(rarity.color), 0.6)
+	if rarity and rarity.effect and e == 0 then
+		local rc = Util.color(rarity.color)
+		if rarity.effect == "sparkle" then
+			Util.particles(fxPart :: Instance, "sparkle", rc, 0.35)
+		else
+			local ringColor = if rarity.effect == "rainbow" then Util.color(rarity.color2) else rc
+			local ring = add(
+				"AuraRing",
+				"cylinder",
+				Vector3.new(0.06, 2.6, 2.6),
+				Vector3.new(0, 0.04, 0),
+				rad(0, 0, 90),
+				"fixed",
+				ringColor
+			)
+			ring.Material = Enum.Material.Neon
+			ring.Transparency = 0.55
+			ring.CastShadow = false
+			Util.particles(fxPart :: Instance, if rarity.effect == "rainbow" then "rainbow" else "sparkle", rc, 0.6)
+			if not spec.glow then
+				Util.light(root, ringColor, 7 * S, 0.9)
+			end
+		end
 	end
+	model:SetAttribute("Kind", spec.type)
+	model:SetAttribute("Rarity", animal.rarity)
 
 	local height = (head.Y + headR * 1.6) * S
 	model:SetAttribute("AnimalId", animalId)

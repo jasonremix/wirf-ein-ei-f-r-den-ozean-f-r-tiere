@@ -17,6 +17,7 @@ local Rarities = require(Shared.Config.Rarities)
 local Format = require(Shared.Logic.Format)
 local EggModels = require(Shared.Visual.EggModels)
 local AnimalModels = require(Shared.Visual.AnimalModels)
+local AnimalRig = require(Shared.Visual.AnimalRig)
 local Util = require(Shared.Visual.Util)
 
 local Client = script.Parent.Parent
@@ -378,6 +379,7 @@ function Hatch.play(o: PlayOpts): (number, number)
 	local cup: Model? = nil
 	local cupTop = 0
 	local animal: Model? = nil
+	local rig: AnimalRig.Rig? = nil
 	local animalHeight = 3
 	local from = base
 	local face = CFrame.new()
@@ -437,6 +439,7 @@ function Hatch.play(o: PlayOpts): (number, number)
 			m:PivotTo(CFrame.new(center) * face.Rotation)
 			animalHeight = math.max(2, modelHeight(m, center.Y))
 			animal = m
+			rig = AnimalRig.new(m)
 			-- Namensschild über dem Tier
 			local tag = Util.billboard(
 				(cup :: Model).PrimaryPart :: BasePart,
@@ -582,14 +585,17 @@ function Hatch.play(o: PlayOpts): (number, number)
 				local p = from:Lerp(stand, a) + Vector3.new(0, 4.5 * math.sin(math.pi * a), 0)
 				cf = CFrame.new(p) * face.Rotation * CFrame.Angles(0, (1 - a) * math.pi * 2, 0)
 			else
-				-- Freudiges Hüpfen in der Schale
+				-- Freudentanz in der Schale: Hüpfen, Flügelschlag, Schwanzwedeln je Tierart
 				local w = u - 0.6
-				local hop = math.abs(math.sin(w * 5.5)) * 0.6 * (1 - sink)
-				cf = CFrame.new(stand + Vector3.new(0, hop - 4 * sink, 0))
+				cf = CFrame.new(stand + Vector3.new(0, -4 * sink, 0))
 					* face.Rotation
 					* CFrame.Angles(0, math.sin(w * 3) * 0.25, 0)
 			end
-			animal:PivotTo(cf)
+			if rig and u >= 0.6 then
+				rig:update(cf, u - 0.6, sink < 0.05, true)
+			else
+				animal:PivotTo(cf)
+			end
 		end
 	end, function()
 		Hatch.active -= 1

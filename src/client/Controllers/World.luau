@@ -16,6 +16,7 @@ local Worlds = require(Shared.Config.Worlds)
 local WorldLooks = require(Shared.Config.WorldLooks)
 local Layout = require(Shared.Logic.Layout)
 local Util = require(Shared.Visual.Util)
+local AnimalRig = require(Shared.Visual.AnimalRig)
 
 local Client = script.Parent.Parent
 local State = require(Client.Core.State)
@@ -31,7 +32,9 @@ local ANIM_RANGE = 140
 local zoneTimer = 0
 local scanTimer = 10 -- sofort beim ersten Takt scannen
 local clock = 0
-local animals: { [Model]: CFrame } = setmetatable({}, { __mode = "k" }) :: any
+type Living = { base: CFrame, rig: AnimalRig.Rig }
+local animals: { [Model]: Living } = setmetatable({}, { __mode = "k" }) :: any
+local DETAIL_RANGE = 70 -- näher dran: Flügel, Schwanz, Ohren und Blinzeln
 local spinners: { [BasePart]: CFrame } = setmetatable({}, { __mode = "k" }) :: any
 local foam: { [BasePart]: number } = setmetatable({}, { __mode = "k" }) :: any
 local FOAM_RANGE = 260
@@ -179,7 +182,7 @@ end
 local function scan()
 	for _, inst in ipairs(CollectionService:GetTagged("IslandAnimal")) do
 		if inst:IsA("Model") and inst.Parent and animals[inst] == nil then
-			animals[inst] = inst:GetPivot()
+			animals[inst] = { base = inst:GetPivot(), rig = AnimalRig.new(inst) }
 		end
 	end
 	local islands = Workspace:FindFirstChild("Islands")
@@ -248,14 +251,14 @@ function World._tick(dt: number)
 		foamTimer = 0
 		pulseFoam(me)
 	end
-	for model, base in pairs(animals) do
+	for model, living in pairs(animals) do
 		if model.Parent == nil then
 			animals[model] = nil
-		elseif (base.Position - me).Magnitude < ANIM_RANGE then
-			local phase = base.Position.X * 0.37 + base.Position.Z * 0.11
-			local hop = math.abs(math.sin(clock * 2.2 + phase)) * 0.35
-			local turn = math.sin(clock * 0.6 + phase) * 0.35
-			model:PivotTo(base * CFrame.new(0, hop, 0) * CFrame.Angles(0, turn, 0))
+		else
+			local dist = (living.base.Position - me).Magnitude
+			if dist < ANIM_RANGE then
+				living.rig:update(living.base, clock, false, dist < DETAIL_RANGE)
+			end
 		end
 	end
 	for part, base in pairs(spinners) do

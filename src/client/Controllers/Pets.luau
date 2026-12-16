@@ -12,6 +12,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Animals = require(Shared.Config.Animals)
 local GameConfig = require(Shared.Config.GameConfig)
 local AnimalModels = require(Shared.Visual.AnimalModels)
+local AnimalRig = require(Shared.Visual.AnimalRig)
 
 local Client = script.Parent.Parent
 local State = require(Client.Core.State)
@@ -20,7 +21,7 @@ local LocalPlayer = Players.LocalPlayer
 
 local PetFollow = {}
 
-type Follower = { sig: string, models: { Model }, last: Vector3? }
+type Follower = { sig: string, models: { Model }, rigs: { AnimalRig.Rig }, at: { CFrame }, last: Vector3? }
 
 local followers: { [Player]: Follower } = {}
 local folder: Folder? = nil
@@ -58,12 +59,14 @@ local function clear(f: Follower)
 		m:Destroy()
 	end
 	table.clear(f.models)
+	table.clear(f.rigs)
+	table.clear(f.at)
 end
 
 local function rebuild(player: Player, sig: string)
 	local f = followers[player]
 	if not f then
-		f = { sig = "", models = {} }
+		f = { sig = "", models = {}, rigs = {}, at = {} }
 		followers[player] = f
 	end
 	clear(f)
@@ -81,6 +84,8 @@ local function rebuild(player: Player, sig: string)
 		end
 		m.Parent = container()
 		table.insert(f.models, m)
+		table.insert(f.rigs, AnimalRig.new(m))
+		table.insert(f.at, m:GetPivot())
 	end
 end
 
@@ -133,17 +138,17 @@ function PetFollow._tick(dt: number)
 				f.last = pos
 				local _, yaw, _ = root.CFrame:ToOrientation()
 				local base = CFrame.new(pos - Vector3.new(0, 2.9, 0)) * CFrame.Angles(0, yaw, 0)
-				for i, m in ipairs(f.models) do
-					local hop = if moving
-						then math.abs(math.sin(clock * 9 + i)) * 0.8
-						else math.sin(clock * 2 + i) * 0.15 + 0.15
-					local target = base * PetFollow.slotOffset(i) * CFrame.new(0, hop, 0)
-					local current = m:GetPivot()
+				local near = me ~= nil and (pos - me.CFrame.Position).Magnitude < 80
+				for i, rig in ipairs(f.rigs) do
+					-- Platz in der Formation weich anlaufen, Laufanimation je Tierart
+					local target = base * PetFollow.slotOffset(i)
+					local current = f.at[i]
 					local alpha = math.clamp(dt * 8, 0, 1)
 					if (current.Position - target.Position).Magnitude > 40 then
 						alpha = 1
 					end
-					m:PivotTo(current:Lerp(target, alpha))
+					f.at[i] = current:Lerp(target, alpha)
+					rig:update(f.at[i], clock + i * 0.37, moving, near)
 				end
 			end
 		end
