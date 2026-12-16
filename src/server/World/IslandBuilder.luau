@@ -441,6 +441,35 @@ function IslandBuilder.build(plot: number, worldIndex: number, profile: any, pla
 		prop.Parent = scenery
 	end
 
+	-- Brücke vom Steg hinter der Reihe zur Inselrückseite
+	local _, row = Layout.plotSlot(plot)
+	local _, _, oz = Layout.zoneOrigin(worldIndex)
+	local walkZ = oz + Layout.boardwalkZ(row) + Layout.BoardwalkWidth / 2
+	local backZ = cz - total / 2 + 2
+	local bridgeLen = backZ - walkZ
+	if bridgeLen > 0.5 then
+		local wood = Color3.fromRGB(165, 120, 75)
+		local dark = Color3.fromRGB(110, 80, 50)
+		Util.part(base, {
+			name = "Bridge",
+			size = Vector3.new(10, 1, bridgeLen),
+			cf = CFrame.new(cx, cy - 0.5, walkZ + bridgeLen / 2),
+			color = wood,
+			material = Enum.Material.WoodPlanks,
+			collide = true,
+		})
+		for _, dx in ipairs({ -1, 1 }) do
+			Util.part(base, {
+				name = "BridgeRail",
+				size = Vector3.new(0.4, 1.4, bridgeLen),
+				cf = CFrame.new(cx + dx * 4.8, cy + 0.7, walkZ + bridgeLen / 2),
+				color = dark,
+				material = Enum.Material.Wood,
+				collide = true,
+			})
+		end
+	end
+
 	local items = Instance.new("Folder")
 	items.Name = "Items"
 	items.Parent = model

@@ -17,10 +17,15 @@ GameConfig.SessionLockTimeout = 600 -- Sekunden ohne Erneuerung, danach gilt ein
 GameConfig.SessionForceSteal = 75
 GameConfig.LoadRetryDelay = 2
 
--- Welt-Layout
-GameConfig.MaxPlots = 8
-GameConfig.PlotSpacing = 170
-GameConfig.ZoneSpacing = 4200
+-- Welt-Layout: Jede Welt ist eine Inselstadt mit PlotColumns × PlotRows Grundstücken
+-- (ein Grundstück pro Spieler, Servergröße = MaxPlots). Reihe 1 liegt an der Küste,
+-- die Reihen dahinter werfen über die vorderen Inseln hinweg aufs Meer.
+GameConfig.PlotColumns = 25
+GameConfig.PlotRows = 8
+GameConfig.MaxPlots = GameConfig.PlotColumns * GameConfig.PlotRows -- 200 Spieler pro Server
+GameConfig.PlotSpacing = 170 -- Abstand der Inseln in einer Reihe (X)
+GameConfig.RowSpacing = 240 -- Abstand der Reihen (Z)
+GameConfig.ZoneSpacing = 6000
 GameConfig.CellSize = 6 -- Studs pro Raster-Zelle auf der Insel
 GameConfig.IslandHeight = 4 -- Oberkante der Insel (Y)
 GameConfig.OceanLevel = 0

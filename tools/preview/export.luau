@@ -4,7 +4,7 @@
 -- als Bild prüfen.
 --
 --   lune run tests/run.luau --script tools/preview/export.luau <ausgabe.json> models <art:id,...>
---   lune run tests/run.luau --script tools/preview/export.luau <ausgabe.json> scene <weltIndex> [ausbau]
+--   lune run tests/run.luau --script tools/preview/export.luau <ausgabe.json> scene <weltIndex> [ausbau] [nachbarn]
 --
 -- Arten für "models": animal (id[:evo]), egg, catapult, building (id[:level]), decoration, prop (id[:variante])
 
@@ -214,8 +214,20 @@ elseif mode == "scene" then
 	end
 	local player = { UserId = 1, DisplayName = "Spieler", Name = "Spieler" }
 	local zone = WorldBuilder.buildZone(index, Instance.new("Folder"))
-	local island = IslandBuilder.build(4, index, profile, player)
+	local island = IslandBuilder.build(1, index, profile, player)
+	WorldBuilder.setPlotOccupied(zone, 1, true)
 	local iparts, ilights, ifx = dump(island)
+	-- weitere bewohnte Grundstücke (Nachbarn) für einen Eindruck der Inselstadt
+	local neighbours = tonumber(ARGS[5]) or 0
+	for plot = 2, neighbours + 1 do
+		local np = DataSchema.default()
+		np.worlds.current = world.id
+		np.island.expansion = 1 + (plot * 7) % 5
+		local other = IslandBuilder.build(plot, index, np, { UserId = plot, DisplayName = "N" .. plot, Name = "N" })
+		WorldBuilder.setPlotOccupied(zone, plot, true)
+		local op = dump(other)
+		table.move(op, 1, #op, #iparts + 1, iparts)
+	end
 	local zparts, zlights, zfx = dump(zone.model)
 	local labels = {}
 	for _, d in ipairs(zone.model:GetDescendants()) do
