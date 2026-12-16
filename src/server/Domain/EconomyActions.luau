@@ -435,6 +435,8 @@ local SETTING_TYPES = {
 	showOtherPets = "boolean",
 	trajectory = "boolean",
 	autoThrow = "boolean",
+	followCam = "boolean",
+	showHints = "boolean",
 	musicVolume = "number",
 	sfxVolume = "number",
 }

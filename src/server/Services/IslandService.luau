@@ -487,6 +487,28 @@ local function registerRemotes()
 		IslandService.spawnAtHome(player)
 		return true, nil
 	end)
+	-- Schnellreise: "home" (Inselrand), "catapult" (hinter das eigene Katapult), "hub" (Hafen der Welt)
+	N.handle("Teleport", { args = { "string" }, rate = 0.5, burst = 2 }, function(player, target)
+		local profile = Reg.DataService.get(player)
+		if target == "home" then
+			IslandService.spawnAtHome(player)
+			return true, nil
+		elseif target == "catapult" then
+			local pos = IslandService.catapultPosition(player)
+			if not pos then
+				return false, "Keine Insel gefunden"
+			end
+			local at = pos + Vector3.new(0, 4, -7)
+			Reg.SecurityService.teleport(player, CFrame.lookAt(at, at + Vector3.new(0, 0, 1)))
+			return true, nil
+		elseif target == "hub" then
+			local x, y, z = Layout.hubCenter(worldIndexOf(profile))
+			local at = Vector3.new(x, y + 4, z + 30)
+			Reg.SecurityService.teleport(player, CFrame.lookAt(at, at + Vector3.new(0, 0, 1)))
+			return true, nil
+		end
+		return false, "Unbekanntes Ziel"
+	end)
 	N.handle("IslandList", { args = {}, rate = 1 }, function(player)
 		local list = {}
 		for owner in pairs(islands) do

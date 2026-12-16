@@ -1,0 +1,215 @@
+--!strict
+-- Welt-Controller: erkennt die Welt, in der sich der Spieler befindet (Zonen entlang der X-Achse),
+-- blendet Atmosphäre/Licht/Musik passend über, animiert Inseltiere und drehende Deko-Teile
+-- (nur in der Nähe, gedrosselt) und setzt die Grafikeinstellung "Wenig Grafik" um.
+
+local CollectionService = game:GetService("CollectionService")
+local Lighting = game:GetService("Lighting")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local Workspace = game:GetService("Workspace")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Worlds = require(Shared.Config.Worlds)
+local Layout = require(Shared.Logic.Layout)
+local Util = require(Shared.Visual.Util)
+
+local Client = script.Parent.Parent
+local State = require(Client.Core.State)
+local Sound = require(Client.Core.Sound)
+
+local LocalPlayer = Players.LocalPlayer
+
+local World = {}
+World.current = nil :: string?
+World.lowGraphics = false
+
+local ANIM_RANGE = 140
+local zoneTimer = 0
+local scanTimer = 10 -- sofort beim ersten Takt scannen
+local clock = 0
+local animals: { [Model]: CFrame } = setmetatable({}, { __mode = "k" }) :: any
+local spinners: { [BasePart]: CFrame } = setmetatable({}, { __mode = "k" }) :: any
+
+local function ensure(className: string, name: string): any
+	local inst = Lighting:FindFirstChild(name)
+	if not inst then
+		inst = Instance.new(className)
+		inst.Name = name
+		inst.Parent = Lighting
+	end
+	return inst
+end
+
+local function tween(inst: Instance, goals: { [string]: any }, time: number)
+	TweenService:Create(inst, TweenInfo.new(time, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), goals):Play()
+end
+
+-- Atmosphere einer Welt anwenden (weich überblendet)
+function World.apply(worldId: string, instant: boolean?)
+	local w = Worlds.ById[worldId]
+	if not w then
+		return
+	end
+	World.current = worldId
+	local a = w.atmosphere
+	local t = if instant then 0 else 2.5
+	tween(Lighting, {
+		ClockTime = a.clockTime,
+		Brightness = a.brightness,
+		Ambient = Util.color(a.ambient),
+		OutdoorAmbient = Util.color(a.outdoorAmbient),
+		FogColor = Util.color(a.fogColor),
+		FogEnd = a.fogEnd,
+	}, t)
+	local atmo = Lighting:FindFirstChildOfClass("Atmosphere")
+	if not atmo then
+		atmo = Instance.new("Atmosphere")
+		atmo.Parent = Lighting
+	end
+	tween(atmo :: Atmosphere, {
+		Density = if World.lowGraphics then a.density * 0.6 else a.density,
+		Haze = a.haze,
+		Color = Util.color(a.atmosphereColor),
+		Decay = Util.color(a.decay),
+	}, t)
+	local grade = ensure("ColorCorrectionEffect", "Grade") :: ColorCorrectionEffect
+	tween(grade, { TintColor = Util.color(a.tint), Saturation = a.saturation, Contrast = a.contrast }, t)
+	local bloom = ensure("BloomEffect", "Bloom") :: BloomEffect
+	tween(bloom, { Intensity = a.bloom }, t)
+	Sound.setWorld(worldId)
+end
+
+-- "Wenig Grafik": Schatten, Bloom und Partikel der Umgebung aus
+function World.setLowGraphics(low: boolean)
+	if World.lowGraphics == low then
+		return
+	end
+	World.lowGraphics = low
+	Lighting.GlobalShadows = not low
+	local bloom = Lighting:FindFirstChild("Bloom")
+	if bloom and bloom:IsA("BloomEffect") then
+		bloom.Enabled = not low
+	end
+	local root = Workspace:FindFirstChild("World")
+	if root then
+		for _, d in ipairs(root:GetDescendants()) do
+			if d:IsA("ParticleEmitter") then
+				d.Enabled = not low
+			end
+		end
+	end
+	if World.current then
+		World.apply(World.current, true)
+	end
+end
+
+local function rootPosition(): Vector3?
+	local char = LocalPlayer.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	if root and root:IsA("BasePart") then
+		return root.CFrame.Position
+	end
+	return nil
+end
+
+-- Welt am Standort bestimmen (Fallback: Profil)
+function World.worldAt(pos: Vector3?): string
+	if pos then
+		local w = Worlds.List[Layout.worldIndexAt(pos.X)]
+		if w then
+			return w.id
+		end
+	end
+	return if State.data then State.data.worlds.current else Worlds.First
+end
+
+local function scan()
+	for _, inst in ipairs(CollectionService:GetTagged("IslandAnimal")) do
+		if inst:IsA("Model") and inst.Parent and animals[inst] == nil then
+			animals[inst] = inst:GetPivot()
+		end
+	end
+	local islands = Workspace:FindFirstChild("Islands")
+	if islands then
+		for _, island in ipairs(islands:GetChildren()) do
+			local items = island:FindFirstChild("Items")
+			if items then
+				for _, m in ipairs(items:GetChildren()) do
+					local target = m:GetAttribute("Rotate")
+					if type(target) == "string" then
+						local part = m:FindFirstChild(target, true)
+						if part and part:IsA("BasePart") and spinners[part] == nil then
+							spinners[part] = part.CFrame
+						end
+					end
+				end
+			end
+		end
+	end
+end
+
+function World._tick(dt: number)
+	clock += dt
+	zoneTimer += dt
+	if zoneTimer >= 0.5 then
+		zoneTimer = 0
+		local id = World.worldAt(rootPosition())
+		if id ~= World.current then
+			World.apply(id, World.current == nil)
+		end
+	end
+	scanTimer += dt
+	if scanTimer >= 1.5 then
+		scanTimer = 0
+		scan()
+	end
+	if World.lowGraphics then
+		return
+	end
+	local me = rootPosition()
+	if not me then
+		return
+	end
+	for model, base in pairs(animals) do
+		if model.Parent == nil then
+			animals[model] = nil
+		elseif (base.Position - me).Magnitude < ANIM_RANGE then
+			local phase = base.Position.X * 0.37 + base.Position.Z * 0.11
+			local hop = math.abs(math.sin(clock * 2.2 + phase)) * 0.35
+			local turn = math.sin(clock * 0.6 + phase) * 0.35
+			model:PivotTo(base * CFrame.new(0, hop, 0) * CFrame.Angles(0, turn, 0))
+		end
+	end
+	for part, base in pairs(spinners) do
+		if part.Parent == nil then
+			spinners[part] = nil
+		elseif (base.Position - me).Magnitude < ANIM_RANGE * 2 then
+			part.CFrame = base * CFrame.Angles(0, clock * 0.8, 0)
+		end
+	end
+end
+
+function World.counts(): (number, number)
+	local a, s = 0, 0
+	for _ in pairs(animals) do
+		a += 1
+	end
+	for _ in pairs(spinners) do
+		s += 1
+	end
+	return a, s
+end
+
+function World.init()
+	State.watch({ "settings" }, function()
+		local st = State.data.settings
+		Sound.applySettings(st)
+		World.setLowGraphics(st.lowGraphics == true)
+	end)
+	RunService.Heartbeat:Connect(World._tick)
+end
+
+return World

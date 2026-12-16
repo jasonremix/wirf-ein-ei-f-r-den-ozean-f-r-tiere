@@ -122,7 +122,7 @@ function IslandActions.placeDecoration(
 	profile.island.items[itemId] = { kind = "decoration", id = decoId, x = x, z = z, r = validRotation(r), level = 1 }
 	ctx.dirty("decorations")
 	ctx.dirty("island")
-	return true, nil, { itemId = itemId }
+	return true, nil, { itemId = itemId, left = profile.decorations[decoId] or 0 }
 end
 
 function IslandActions.move(

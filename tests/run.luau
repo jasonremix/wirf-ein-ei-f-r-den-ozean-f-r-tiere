@@ -220,6 +220,12 @@ STUB_SERVICES = {
 	},
 }
 
+-- Client-Umgebung (optional, von Client-Specs über ClientHarness.install() aktiviert)
+local ClientHarness = luau.load(fs.readFile(ROOT .. "tests/client_harness.luau"), {
+	debugName = "tests/client_harness.luau",
+	environment = { roblox = roblox, task = task, os = os, warn = print },
+})(roblox, task, STUB_SERVICES, ROBLOX_GLOBALS)
+
 local services = {}
 local game = {
 	GetService = function(_, name)
@@ -393,6 +399,7 @@ baseEnv = {
 	expect = expect,
 	ROOT = ROOT,
 	FILES = FILES,
+	ClientHarness = ClientHarness,
 }
 for k, v in pairs(ROBLOX_GLOBALS) do
 	baseEnv[k] = v
@@ -401,7 +408,7 @@ end
 -- Werkzeug-Modus: lune run tests/run.luau --script <datei> [args...]
 if process.args[1] == "--script" then
 	local path = process.args[2]
-	local source = FILES[path] or fs.readFile(ROOT .. path)
+	local source = FILES[path] or fs.readFile(if string.sub(path, 1, 1) == "/" then path else ROOT .. path)
 	local env =
 		{ require = customRequire, game = game, ARGS = { table.unpack(process.args, 3) }, writeFile = fs.writeFile }
 	for k, v in pairs(baseEnv) do

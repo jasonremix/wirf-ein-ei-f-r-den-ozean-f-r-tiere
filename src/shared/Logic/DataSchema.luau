@@ -87,6 +87,8 @@ function DataSchema.default(): { [string]: any }
 			showOtherPets = true,
 			trajectory = true,
 			autoThrow = false,
+			followCam = true,
+			showHints = true,
 		},
 		tradeLog = {},
 	}
