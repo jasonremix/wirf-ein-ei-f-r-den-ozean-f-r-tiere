@@ -32,6 +32,7 @@ local Anim = require(Client.Core.Anim)
 local Signal = require(Client.Core.Signal)
 local HUD = require(Client.UI.HUD)
 local Notify = require(Client.UI.Notify)
+local Fx = require(Client.UI.Fx)
 local Hatch = require(script.Parent.Hatch)
 
 local T = GameConfig.Throw
@@ -357,6 +358,49 @@ function Catapult.splash(pos: Vector3, big: boolean)
 	end, function()
 		ring:Destroy()
 		column:Destroy()
+	end)
+end
+
+-- Upgrade gekauft: Lichtring und Funken am eigenen Katapult (größer bei neuer Ausbaustufe).
+-- Liegt im Effektordner, weil der Server das Katapultmodell danach neu aufbaut.
+function Catapult.upgradeFx(big: boolean)
+	local cat = Catapult.catapultOf(LocalPlayer.UserId)
+	local root = cat and cat.PrimaryPart
+	if not root then
+		return
+	end
+	local pos = root.CFrame.Position
+	local color = if big then Color3.fromRGB(255, 215, 80) else Color3.fromRGB(120, 220, 255)
+	local ring = Util.part(fx(), {
+		name = "UpgradeRing",
+		shape = "cylinder",
+		size = Vector3.new(0.3, 4, 4),
+		cf = CFrame.new(pos + Vector3.new(0, 0.4, 0)) * CFrame.Angles(0, 0, math.pi / 2),
+		color = color,
+		material = Enum.Material.Neon,
+		transparency = 0.15,
+		shadow = false,
+	})
+	ring.CanCollide = false
+	ring.CanQuery = false
+	if not settings().lowGraphics then
+		local e = Util.particles(ring, "sparkle", color, 1)
+		e.Rate = 0
+		e.Speed = NumberRange.new(6, 12)
+		e.Acceleration = Vector3.new(0, -6, 0)
+		e.SpreadAngle = Vector2.new(60, 60)
+		e:Emit(if big then 60 else 24)
+	end
+	local maxD = if big then 30 else 18
+	Anim.run(if big then 1.1 else 0.8, function(a)
+		local d = 4 + a * maxD
+		ring.Size = Vector3.new(0.3, d, d)
+		ring.Transparency = 0.15 + 0.85 * a
+	end, function()
+		-- Funken noch ausklingen lassen, dann aufräumen
+		Anim.after(1, function()
+			ring:Destroy()
+		end)
 	end)
 end
 
@@ -857,6 +901,9 @@ function Catapult.init()
 	Net.on("ThrowCharge", Catapult.onOtherCharge)
 	Net.on("ThrowCancel", Catapult.onOtherCancel)
 	Net.on("ThrowVisual", Catapult.onOtherThrow)
+	Fx.upgraded:Connect(function(_upgradeId: string, _level: number, newTier: number?)
+		Catapult.upgradeFx(newTier ~= nil)
+	end)
 	State.watch({ "selectedEgg", "catapults", "settings" }, function()
 		previewDirty = true
 	end)

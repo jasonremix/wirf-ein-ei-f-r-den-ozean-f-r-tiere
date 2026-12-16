@@ -473,6 +473,43 @@ describe("Menüs", function()
 		expectNoErrors()
 	end)
 
+	it("Werkstatt zeigt jetzt ➜ nächste Stufe und feiert Käufe", function()
+		local Up = mods.Upgrades
+		expect(Up.effectText("power", 4, false)).toBe('+24 % ➜ <font color="#2E9E3A"><b>+30 %</b></font> Abwurf')
+		expect(Up.effectText("reload", 2, false)).toBe(
+			'-5,9 % ➜ <font color="#2E9E3A"><b>-8,7 %</b></font> Nachladezeit'
+		)
+		expect(Up.effectText("coins", 25, true)).toBe("<b>+200 %</b> Wurfmünzen  •  Maximum!")
+		expect(Up.tierText(0)).toBe("⭐ Ohne Stufe • 0 / 10 bis Bronze")
+		expect(Up.tierText(37)).toBe("⭐ Silber • 37 / 60 bis Gold")
+		expect(Up.tierText(110)).toBe("⭐ Diamant • voll ausgebaut!")
+		local data = sampleProfile()
+		data.catapults.levels = { cat_holz = { power = 9 } }
+		Net.dispatch("DataFull", data)
+		responders.BuyUpgrade = function()
+			return { ok = true, data = { level = 10, cost = 100 } }
+		end
+		local Fx = require(Client.UI.Fx)
+		local fired = nil
+		local conn = Fx.upgraded:Connect(function(id, level, tier)
+			fired = { id = id, level = level, tier = tier }
+		end)
+		Panels.open("upgrades")
+		Panels.flushNow()
+		local w = Panels.window("upgrades")
+		local card = w:FindFirstChild("Upg_power", true)
+		expect(string.find(card.Effect.Text, "+54 %", 1, true) ~= nil).toBeTruthy()
+		H.click(card:FindFirstChild("Buy"))
+		expect(lastRequest("BuyUpgrade").args[1]).toBe("power")
+		-- 9 -> 10 Upgrades: erste Ausbaustufe erreicht
+		expect(fired.id).toBe("power")
+		expect(fired.level).toBe(10)
+		expect(fired.tier).toBe(1)
+		conn:Disconnect()
+		Panels.close()
+		expectNoErrors()
+	end)
+
 	it("Ei-Wahrscheinlichkeiten stimmen mit dem Server überein", function()
 		local EggActions = require(game:GetService("ServerScriptService").Server.Domain.EggActions)
 		local Eggs = require(Shared.Config.Eggs)
@@ -532,6 +569,12 @@ describe("Controller", function()
 		local preview = H.workspace:FindFirstChild("TrajectoryPreview")
 		expect(preview ~= nil).toBeTruthy()
 		expect(#preview:GetChildren()).toBe(22)
+		-- gekauftes Upgrade: Lichtring am eigenen Katapult, der sich selbst wieder abräumt
+		require(Client.UI.Fx).upgraded:Fire("power", 10, 1)
+		local effects = H.workspace:FindFirstChild("ThrowEffects")
+		expect(effects ~= nil and effects:FindFirstChild("UpgradeRing") ~= nil).toBeTruthy()
+		step(2.6)
+		expect(effects:FindFirstChild("UpgradeRing")).toBe(nil)
 		expectNoErrors()
 	end)
 

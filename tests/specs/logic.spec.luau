@@ -101,6 +101,45 @@ describe("Formeln", function()
 	end)
 end)
 
+describe("Katapult-Upgrades", function()
+	it("angezeigte Wirkung entspricht der Verrechnung", function()
+		local ctx = Stats.context({}, 0, 0)
+		local base = DataSchema.default()
+		local p = DataSchema.default()
+		p.catapults.levels[p.catapults.equipped] = { power = 4, reload = 5, coins = 3, luck = 2 }
+		expect(Stats.launchSpeed(p, ctx) / Stats.launchSpeed(base, ctx)).toBeNear(
+			1 + Stats.upgradeEffect("power", 4),
+			1e-9
+		)
+		expect(Stats.reload(p, ctx) / Stats.reload(base, ctx)).toBeNear(1 - Stats.upgradeEffect("reload", 5), 1e-9)
+		expect(Stats.luck(p, ctx) - Stats.luck(base, ctx)).toBeNear(Stats.upgradeEffect("luck", 2), 1e-9)
+		expect(Stats.drag(p, 1)).toBeNear(Stats.drag(base, 1), 1e-12)
+		p.catapults.levels[p.catapults.equipped].aero = 6
+		expect(Stats.drag(p, 1) / Stats.drag(base, 1)).toBeNear(1 - Stats.upgradeEffect("aero", 6), 1e-9)
+		expect(Stats.upgradeEffect("gibtsnicht", 3)).toBe(0)
+	end)
+	it("Ausbaustufen nach der Summe aller Upgrades", function()
+		local p = DataSchema.default()
+		expect(Stats.upgradeTotal(p)).toBe(0)
+		expect(Stats.upgradeTier(0)).toBe(0)
+		expect(Stats.upgradeTier(9)).toBe(0)
+		expect(Stats.upgradeTier(10)).toBe(1)
+		expect(Stats.upgradeTier(59)).toBe(2)
+		expect(Stats.upgradeTier(60)).toBe(3)
+		expect(Stats.upgradeTier(110)).toBe(4)
+		p.catapults.levels[p.catapults.equipped] = { power = 7, luck = 5 }
+		expect(Stats.upgradeTotal(p)).toBe(12)
+		expect(Stats.upgradeTier(Stats.upgradeTotal(p))).toBe(1)
+		-- die höchste Stufe ist mit allen Upgrades auf Maximum erreichbar
+		local Catapults = require(Shared.Config.Catapults)
+		local max = 0
+		for _, u in ipairs(Catapults.Upgrades) do
+			max += u.maxLevel
+		end
+		expect(Stats.upgradeTier(max)).toBe(#Catapults.UpgradeTiers)
+	end)
+end)
+
 describe("Formatierung", function()
 	it("formatiert Zahlen", function()
 		expect(Format.number(0)).toBe("0")

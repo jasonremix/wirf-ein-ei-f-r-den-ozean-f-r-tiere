@@ -259,9 +259,16 @@ local function syncCatapult(model: Model, profile: any, ownerId: number)
 	for _, v in pairs(levels) do
 		total += v
 	end
+	local tier = Stats.upgradeTier(total)
+	CatapultModels.decorate(c, tier)
 	local gui = labelGui(root, Vector3.new(0, 16, 0), 2, 120)
 	setLine(gui, 1, "🏹 " .. cat.name, Color3.fromRGB(255, 230, 150))
-	setLine(gui, 2, string.format("Upgrades: %d", total))
+	if tier > 0 then
+		local info = Catapults.UpgradeTiers[tier]
+		setLine(gui, 2, string.format("⭐ %s • %d Upgrades", info.name, total), Util.color(info.color))
+	else
+		setLine(gui, 2, string.format("Upgrades: %d", total))
+	end
 	c.Parent = model
 end
 

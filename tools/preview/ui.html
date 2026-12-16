@@ -15,8 +15,9 @@
   .inner { position: absolute; box-sizing: border-box; }
   .txt { position: absolute; inset: 0; display: flex; box-sizing: border-box; overflow: visible; }
   .tw { position: relative; line-height: 1.12; }
-  .tw span { display: block; }
+  .tw > span { display: block; }
   .tw .stroke { position: absolute; inset: 0; color: transparent; }
+  .tw .stroke * { color: transparent !important; }
 </style>
 </head>
 <body>

@@ -6,6 +6,7 @@
 local Kit = require(script.Parent.Kit)
 local Root = require(script.Parent.Root)
 local State = require(script.Parent.Parent.Core.State)
+local Signal = require(script.Parent.Parent.Core.Signal)
 
 local Fx = {}
 
@@ -17,6 +18,9 @@ Fx.Confetti = {
 	Color3.fromRGB(200, 110, 255),
 	Color3.fromRGB(255, 140, 210),
 }
+
+-- (upgradeId, neue Stufe, neue Ausbaustufe oder nil): der Katapult-Controller zeigt den Effekt in der Welt
+Fx.upgraded = Signal.new()
 
 -- Ziele für fliegende Belohnungen (die HUD trägt ihre Währungsanzeigen ein)
 Fx.targets = {} :: { [string]: GuiObject }
@@ -118,6 +122,36 @@ function Fx.burst(g: GuiObject, color: Color3?, count: number?)
 		end
 		later(0.65, star)
 	end
+end
+
+-- Aufsteigender Text über einem Element (z. B. "Stufe 5!")
+function Fx.floatAt(g: GuiObject, text: string, color: Color3?)
+	local center = Fx.center(g)
+	if not center then
+		return
+	end
+	local c = center :: Vector2
+	local l = Kit.label(Root.layer("Toasts"), text, {
+		name = "FloatAt",
+		size = UDim2.fromOffset(320, 40),
+		pos = UDim2.fromOffset(c.X, c.Y),
+		anchor = Vector2.new(0.5, 0.5),
+		textSize = 28,
+		color = color or Color3.fromRGB(255, 225, 90),
+		stroke = true,
+		z = 32,
+	})
+	Kit.tween(l, 0.9, { Position = UDim2.fromOffset(c.X, c.Y - 60) }, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	task.delay(0.5, function()
+		if l.Parent then
+			Kit.tween(l, 0.4, { TextTransparency = 1 })
+			local stroke = l:FindFirstChildOfClass("UIStroke")
+			if stroke then
+				Kit.tween(stroke, 0.4, { Transparency = 1 })
+			end
+		end
+	end)
+	later(0.95, l)
 end
 
 -- Symbole fliegen von einem Element zu einem Zähler (z. B. Gems zur Gem-Anzeige)

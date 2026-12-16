@@ -6,7 +6,8 @@
 --   lune run tests/run.luau --script tools/preview/export.luau <ausgabe.json> models <art:id,...>
 --   lune run tests/run.luau --script tools/preview/export.luau <ausgabe.json> scene <weltIndex> [ausbau] [nachbarn]
 --
--- Arten für "models": animal (id[:evo]), egg, catapult, building (id[:level]), decoration, prop (id[:variante])
+-- Arten für "models": animal (id[:evo]), egg, catapult (id[:ausbaustufe]), building (id[:level]),
+-- decoration, prop (id[:variante])
 
 local Shared = game:GetService("ReplicatedStorage").Shared
 local ServerScriptService = game:GetService("ServerScriptService")
@@ -109,7 +110,14 @@ local function build(kind, id)
 	elseif kind == "egg" then
 		return require(Shared.Visual.EggModels).build(id)
 	elseif kind == "catapult" then
-		return require(Shared.Visual.CatapultModels).build(id)
+		-- id[:ausbaustufe 0–4]
+		local name, tier = string.match(id, "^([^:]+):?(%d*)$")
+		local CatapultModels = require(Shared.Visual.CatapultModels)
+		local m = CatapultModels.build(name)
+		if tier ~= "" then
+			CatapultModels.decorate(m, tonumber(tier) :: number)
+		end
+		return m
 	elseif kind == "building" then
 		local name, level = string.match(id, "^([^:]+):?(%d*)$")
 		return require(Shared.Visual.BuildingModels).build(name, tonumber(level) or 1, 6)

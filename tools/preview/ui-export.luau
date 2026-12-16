@@ -68,6 +68,7 @@ local function sampleProfile()
 		end
 	end
 	p.collection = { tropical = 1 }
+	p.catapults.levels = { [p.catapults.equipped] = { power = 14, reload = 8, luck = 9, coins = 6 } }
 	return p
 end
 

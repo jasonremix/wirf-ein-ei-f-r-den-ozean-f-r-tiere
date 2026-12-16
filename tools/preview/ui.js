@@ -73,6 +73,7 @@ function richText(s) {
     .replace(/&lt;\/font&gt;/g, '</span>')
     .replace(/&lt;(\/?)(b|i|u|s)&gt;/g, '<$1$2>')
     .replace(/&lt;br ?\/?&gt;/g, '<br>')
+    .replace(/\n/g, '<br>')
     .replace(/&lt;\/?(stroke|uppercase|smallcaps|mark)[^&]*&gt;/g, '');
 }
 

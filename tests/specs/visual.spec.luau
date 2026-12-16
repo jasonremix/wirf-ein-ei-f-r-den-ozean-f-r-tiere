@@ -132,6 +132,41 @@ describe("Weitere Modelle", function()
 		-- abgefeuert liegt das Ei weiter vorne (+Z) und höher
 		expect(after.Z).toBeGreaterThan(before.Z)
 	end)
+	it("Ausbaustufen schmücken das Katapult sichtbar", function()
+		local function count(m, name)
+			local n = 0
+			local tier = m:FindFirstChild("Tier")
+			if tier then
+				for _, d in ipairs(tier:GetChildren()) do
+					if d.Name == name then
+						n += 1
+					end
+				end
+			end
+			return n
+		end
+		for _, cat in ipairs(Catapults.List) do
+			local m = CatapultModels.build(cat.id)
+			CatapultModels.decorate(m, 0)
+			expect(m:FindFirstChild("Tier")).toBe(nil)
+			CatapultModels.decorate(m, 1)
+			expect(count(m, "Flag")).toBe(1)
+			CatapultModels.decorate(m, 3)
+			expect(count(m, "Flag")).toBe(2)
+			expect(count(m, "Gem")).toBe(2)
+			CatapultModels.decorate(m, 4)
+			expect(m.PrimaryPart:FindFirstChild("FX_TierSparkle") ~= nil).toBeTruthy()
+			-- Fahnen stehen neben dem Gestell, nicht im Arm
+			for _, d in ipairs(m.Tier:GetChildren()) do
+				expect(d.CanCollide).toBe(false)
+			end
+			-- zurückstufen räumt auf
+			CatapultModels.decorate(m, 1)
+			expect(m.PrimaryPart:FindFirstChild("FX_TierSparkle")).toBe(nil)
+			expect(count(m, "Gem")).toBe(0)
+			expect(m:GetAttribute("UpgradeTier")).toBe(1)
+		end
+	end)
 	it("baut alle Gebäude in allen Stufen", function()
 		for _, b in ipairs(Buildings.Buildings) do
 			for level = 1, b.maxLevel do

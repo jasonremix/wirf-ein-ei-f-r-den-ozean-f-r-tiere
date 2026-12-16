@@ -47,6 +47,42 @@ function Stats.upgradeLevel(profile: any, upgradeId: string, catapultId: string?
 	return tonumber(levels[upgradeId]) or 0
 end
 
+-- Summe aller Upgrade-Stufen eines Katapults
+function Stats.upgradeTotal(profile: any, catapultId: string?): number
+	local levels = profile.catapults.levels[catapultId or profile.catapults.equipped]
+	local total = 0
+	if type(levels) == "table" then
+		for _, v in pairs(levels) do
+			total += tonumber(v) or 0
+		end
+	end
+	return total
+end
+
+-- Ausbaustufe (0 = keine) zu einer Upgrade-Summe
+function Stats.upgradeTier(total: number): number
+	local tier = 0
+	for i, t in ipairs(Catapults.UpgradeTiers) do
+		if total >= t.need then
+			tier = i
+		end
+	end
+	return tier
+end
+
+-- Gesamtwirkung eines Upgrades auf einer Stufe als Anteil (0.24 = 24 %), genau wie unten
+-- verrechnet: Nachladen und Luftwiderstand sinken multiplikativ, der Rest steigt linear.
+function Stats.upgradeEffect(upgradeId: string, level: number): number
+	local upg = Catapults.UpgradeById[upgradeId]
+	if not upg then
+		return 0
+	end
+	if upgradeId == "reload" or upgradeId == "aero" then
+		return 1 - (1 - upg.perLevel) ^ level
+	end
+	return level * upg.perLevel
+end
+
 function Stats.boostActive(profile: any, boostId: string, now: number): boolean
 	local t = profile.boosts.active[boostId]
 	return t ~= nil and t > now
