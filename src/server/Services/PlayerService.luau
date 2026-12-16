@@ -194,6 +194,9 @@ local function onPlayerAdded(player: Player)
 	profile.lastSeen = os.time()
 
 	Reg.IslandService.assign(player)
+	if not Reg.IslandService.plotOf(player) then
+		return -- Server voll: der Spieler wird bereits entfernt
+	end
 	PlayerService.refreshAppearance(player)
 	updateLeaderstats(player)
 	Reg.DataService.fullSync(player)
@@ -203,6 +206,10 @@ local function onPlayerAdded(player: Player)
 	end
 	player.CharacterAdded:Connect(function(character)
 		task.defer(function()
+			-- Spieler kann inzwischen gegangen bzw. der Charakter ersetzt worden sein
+			if player.Parent ~= Players or character.Parent == nil then
+				return
+			end
 			Reg.IslandService.spawnAtHome(player)
 			attachNameplate(player, character)
 		end)

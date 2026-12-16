@@ -359,6 +359,35 @@ describe("Integration", function()
 			world:assertClean()
 		end)
 
+		scenario("jeder Spieler erhält eine eigene Insel; ein voller Server weist höflich ab", function(world)
+			local server = world:startServer()
+			local GameConfig = server:require("Shared.Config.GameConfig")
+			local plots = {}
+			local players = {}
+			for i = 1, GameConfig.MaxPlots do
+				local p = server:addPlayer({ userId = 6100 + i, name = "Insulaner" .. i })
+				table.insert(players, p)
+			end
+			world:advance(2)
+			for _, p in ipairs(players) do
+				local plot = server:service("IslandService").plotOf(p)
+				expect(type(plot)).toBe("number")
+				expect(plots[plot]).toBe(nil)
+				plots[plot] = true
+			end
+			local extra = server:addPlayer({ userId = 6199, name = "Zuspät" })
+			world:advance(2)
+			expect(extra.Parent).toBe(nil)
+			expect(#kicksFor(world, 6199)).toBe(1)
+			-- Wird eine Insel frei, kann wieder jemand beitreten
+			server:removePlayer(players[1])
+			world:advance(1)
+			local late = server:addPlayer({ userId = 6200, name = "Nachrücker" })
+			world:advance(2)
+			expect(type(server:service("IslandService").plotOf(late))).toBe("number")
+			world:assertClean({ "Kein freies Grundstück" })
+		end)
+
 		scenario("Freunde dürfen mitbauen, Fremde nicht; Bann wirkt sofort", function(world)
 			local server = world:startServer()
 			local owner = server:addPlayer({ userId = 601, name = "Besitzer" })

@@ -6,3 +6,4 @@ sourcemap.json
 roblox.yml
 *.lock
 .DS_Store
+lune.log

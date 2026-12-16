@@ -1,0 +1,159 @@
+# Architektur
+
+„Wirf ein Ei über den Ozean für Tiere!“ ist ein Rojo-Projekt in Luau. Das gesamte Spiel
+(Welt, Inseln, Modelle, Oberfläche) wird zur Laufzeit aus Code erzeugt. Es gibt keine
+hochgeladenen Assets und keine manuell gebauten Teile in Studio.
+
+## Abbildung in Roblox (default.project.json)
+
+| Ordner        | Roblox-Ort                                         | Inhalt                                        |
+|---------------|----------------------------------------------------|-----------------------------------------------|
+| `src/shared`  | `ReplicatedStorage.Shared`                         | Konfiguration, reine Logik, Modellfabriken    |
+| `src/server`  | `ServerScriptService.Server`                       | `Main` (Script), Services, Domäne, Weltbau    |
+| `src/client`  | `StarterPlayer.StarterPlayerScripts.Client`        | `Main` (LocalScript), Kern, UI, Controller    |
+
+`Workspace.StreamingEnabled = false` (die Welt ist prozedural und kompakt), `Gravity = 196.2`.
+
+## Schichten
+
+```
+              ┌────────────────────────── Client ──────────────────────────┐
+              │ UI (Kit, HUD, 13 Menüs, Notify)   Controller (Katapult,    │
+              │        ▲                          Welt, Prompts, Bauen,    │
+              │        │ State.changed            Haustiere)               │
+              │   Core: Net ── State ── Signal ── Anim ── Sound            │
+              └────────┬───────────────────────────────▲───────────────────┘
+       RemoteFunction  │ "Request"(aktion, …)          │ RemoteEvent "Push"(art, daten)
+              ┌────────▼───────────────────────────────┴───────────────────┐
+              │ Network (Whitelist, Typprüfung, Ratenbegrenzung, pcall)     │
+              │ Services: Data, Player, Throw, Island, Inventory, Economy,  │
+              │           Trade, Leaderboard, Monetization, Event, World,   │
+              │           Security                                         │
+              │ Domäne (reine Funktionen auf Profil-Tabellen):              │
+              │   Actions, ThrowActions, EggActions, PetActions,            │
+              │   IslandActions, EconomyActions, TradeLogic                 │
+              │ Weltbau: WorldBuilder, IslandBuilder                       │
+              └────────────────────────────┬────────────────────────────────┘
+                                           │ geteilt (Server berechnet, Client zeigt an)
+              ┌────────────────────────────▼────────────────────────────────┐
+              │ Shared: Config (Welten, Tiere, Eier, Katapulte, Gebäude, …) │
+              │         Logic (Formulas, Stats, Ballistics, Grid, DataSchema,│
+              │                RNG, Format)   Visual (Modellfabriken)       │
+              └─────────────────────────────────────────────────────────────┘
+```
+
+### Grundsätze
+
+* **Der Server ist die einzige Wahrheit.** Der Client sendet nur Absichten (Aktion und
+  Parameter). Jeder Preis, jede Weite, jede Belohnung und jeder Schlupf wird auf dem Server
+  berechnet. Der Client nutzt dieselben Formeln (`Shared.Logic`) nur für die Anzeige.
+* **Domäne ohne Roblox-Abhängigkeiten.** Die Module in `src/server/Domain` arbeiten auf
+  einfachen Tabellen (Profil und Kontext `ctx = {now, passes, eventBonus, activeEvent, rng,
+  dirty, userId}`). Deshalb lassen sie sich direkt testen und simulieren.
+* **Services verbinden Domäne und Roblox.** Sie registrieren Netzwerkaktionen, rufen die
+  Domäne auf, aktualisieren Weltmodelle und senden Nachrichten.
+* **Konfiguration statt Code.** Neue Tiere, Eier, Welten, Katapulte, Kosmetik, Events und
+  Produkte entstehen durch Einträge in `src/shared/Config`. Die Tests prüfen jeden Eintrag
+  auf Vollständigkeit und Konsistenz.
+
+## Server
+
+### Start (`Main.server.luau`)
+
+Die Services werden in fester Reihenfolge geladen. Danach laufen in derselben Reihenfolge
+`Init(registry)` und anschließend `Start()`. Jeder Schritt steht in einem `pcall`.
+
+`Network → EventService → MonetizationService → DataService → SecurityService → WorldService →
+IslandService → ThrowService → InventoryService → EconomyService → TradeService →
+LeaderboardService → PlayerService`
+
+`PlayerService` startet zuletzt. Es verarbeitet beitretende Spieler erst, wenn alle anderen
+Services bereit sind.
+
+### Netzwerk (`Services/Network.luau`)
+
+* **Eine RemoteFunction** `ReplicatedStorage.Remotes.Request(aktion, …) → {ok, err, data}`.
+* **Ein RemoteEvent** `ReplicatedStorage.Remotes.Push(art, daten)` vom Server zum Client.
+* Jede Aktion wird mit einer Spezifikation registriert:
+  `Network.handle(name, {args = {"string", "int?", …}, rate, burst}, fn)`.
+  * Typen: `string` (max. 64 Zeichen), `number` (endlich, kein NaN/∞), `int`, `boolean`,
+    `any`, `stringList` (lückenloses Array, max. 64 Einträge).
+  * Zu viele Argumente, falsche Typen oder unbekannte Aktionen werden abgelehnt und an den
+    `SecurityService` gemeldet.
+  * Ratenbegrenzung pro Spieler und Aktion (Token-Bucket), eine globale Grenze pro Sekunde
+    und eine Flut-Erkennung mit Kick.
+  * Handler laufen in `pcall`. Fehler werden protokolliert, der Client erhält nur eine
+    allgemeine Meldung.
+
+**Push-Nachrichten:** `DataFull`, `Data` (gebündelte Teil-Updates, Tiere als Diff unter
+`__pets`, verschachtelte Schlüssel wie `island.pending`), `Session`, `Offline`, `Passes`,
+`Toast`, `Announce`, `Event`, `Collected`, `ThrowCharge`, `ThrowVisual`, `ThrowCancel`,
+`TradeRequest`, `TradeUpdate`, `TradeClosed`, `TradeDone`, `Leaderboards`, `OpenPanel`,
+`Splash`.
+
+### Daten (`Services/DataService.luau`)
+
+* DataStore `WirfEinEi_PlayerData_v1`, Schlüssel `player_<UserId>`. Gespeichert wird der
+  Datensatz `{data, version, savedAt, lock, force, forceAt}`.
+* **Sitzungssperre:** Beim Laden setzt `UpdateAsync` `lock = {job = game.JobId, t}`. Hält ein
+  anderer Server die Sperre, fordert der neue Server die Freigabe an (`force`). Der alte
+  Server speichert beim nächsten Autosave und gibt frei. Bleibt die Antwort
+  `SessionForceSteal` Sekunden (75 s) aus, gilt der alte Server als abgestürzt und die
+  Sitzung wird übernommen. Ein Server, der seine Sperre verloren hat, überschreibt nie
+  wieder und entfernt den Spieler.
+* **Migration und Bereinigung:** `DataSchema.prepare` hebt alte Versionen schrittweise an
+  (`migrations[v]`), ergänzt fehlende Felder und entfernt ungültige Zahlen.
+* **Autosave** alle 60 s (erneuert die Sperre), Speichern beim Verlassen und bei
+  `BindToClose`, sofortiges Speichern nach Handel und Echtgeldkauf. Laden und Speichern
+  wiederholen bei Fehlern mit Backoff und prüfen das Anfrage-Budget.
+* **Replikation:** Geänderte Schlüssel werden markiert (`ctx.dirty(key)`) und alle 0,15 s
+  gebündelt gesendet. `receipts`, `likesGiven` und `visitsGiven` bleiben privat.
+* **Ohne API-Zugriff** (Studio ohne Freigabe) läuft ein Speicher im Arbeitsspeicher. Der
+  Client zeigt dann einen Hinweis an (`Session.mockData`).
+
+### Welt
+
+`WorldService` baut sechs Zonen entlang der X-Achse (Abstand 4200 Studs) mit Hub, Portalen
+und VIP-Lounge. `IslandService` vergibt pro Server bis zu 8 Grundstücke
+(`GameConfig.MaxPlots`) und baut jede Insel über `IslandBuilder` aus dem Profil. Gebaut
+werden Katapult-Plattform, Stationen mit Tieren, Gebäude, Dekorationen, Labor und
+Einsammelpunkt. Verlässt der Spieler das Spiel oder wechselt die Welt, wird die Insel neu
+gebaut.
+
+## Client
+
+* `Main.client.luau` ruft nur `Core/App.start()` auf.
+* **Core:**
+  * `Net`: Anfragen und Push-Verteilung.
+  * `State`: Spiegel der Profildaten mit `changed`-Signal.
+  * `Signal`/`Maid`.
+  * `Anim`: Tweens über Heartbeat.
+  * `Sound`: Effekte und prozeduraler Musik-Sequenzer pro Welt.
+* **UI:**
+  * `Kit` (Bausteine), `Theme`, `Root` (Ebenen World/HUD/Panels/Popups/Toasts), `HUD`,
+    `Notify` (Toasts, Dialoge, Enthüllungen), `Goals`.
+  * 13 Menüs unter `UI/Panels`. Jedes Menü beschreibt sich mit `def()`. Das Menüsystem baut
+    das Fenster und aktualisiert es, sobald sich beobachtete Schlüssel ändern.
+* **Controller:**
+  * `Catapult`: Laden, Kraftmesser, Flugbahn-Vorschau, Flug, Kamera, Würfe anderer Spieler.
+  * `World`: Atmosphäre und Musik pro Zone, Tier-Animationen.
+  * `Prompts`: ProximityPrompts.
+  * `Pets`: Begleiter folgen dem Spieler.
+  * `Build`: Platzieren, Bewegen und Entfernen auf der Insel, für Maus, Touch und Gamepad.
+* **Eingabe:**
+  * Tastatur und Maus: `F` werfen, `↑/↓` Winkel, `G` bester Winkel, `R` drehen, `B`/`Esc`
+    abbrechen.
+  * Touch: große Knöpfe, Tippen zum Platzieren.
+  * Gamepad: `R2` werfen, `R1/L1` Winkel, `Y` bester Winkel, `A` bestätigen.
+
+## Tests (siehe TESTPROTOKOLL.md)
+
+`tests/run.luau` führt die Spiel-Module unter Lune aus. Die Lune-Roblox-Bibliothek prüft
+dabei Eigenschaftsnamen und Enums gegen die echte Reflexionsdatenbank. Drei Ebenen gibt es:
+
+1. **Einheiten:** Konfiguration, Logik, Domäne, Balancing-Simulation.
+2. **Client-Rauchtests** (`client_harness.luau`): Die gesamte Oberfläche und alle Controller
+   laufen headless, jeder Knopf wird bedient.
+3. **Integration** (`integration.luau`): Echter Server und echter Client laufen in einer
+   simulierten Roblox-Welt. Dazu gehören ein Instanzbaum wie bei Rojo, virtuelle Zeit, ein
+   DataStore mit Roblox-Regeln, Remotes mit Replikationsprüfung und mehrere Server.

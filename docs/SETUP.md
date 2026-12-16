@@ -1,0 +1,131 @@
+# Einrichtung und Veröffentlichung
+
+## 1. Werkzeuge
+
+Die Versionen stehen in `rokit.toml`:
+
+| Werkzeug | Version | Zweck |
+|---|---|---|
+| Rojo | 7.7.1 | Synchronisation mit Roblox Studio, Bau der Place-Datei |
+| Lune | 0.11.2 | Tests außerhalb von Studio |
+| selene | 0.33.0 | Linter |
+| StyLua | 2.7.0 | Formatierung |
+
+```bash
+rokit install          # installiert alle vier Werkzeuge (https://github.com/rojo-rbx/rokit)
+```
+
+Für Studio zusätzlich das Rojo-Plugin installieren (Studio → Plugins → „Rojo“ im
+Creator-Store, Version 7.x).
+
+## 2. Spiel in Studio öffnen
+
+**Variante A – Place-Datei bauen**
+
+```bash
+rojo build -o build/WirfEinEi.rbxlx
+```
+
+Danach `build/WirfEinEi.rbxlx` in Roblox Studio öffnen.
+
+**Variante B – Live-Synchronisation (für die Entwicklung)**
+
+```bash
+rojo serve
+```
+
+In Studio eine leere Baseplate öffnen, im Rojo-Plugin „Connect“ wählen und dann Play
+drücken. Codeänderungen werden sofort übernommen.
+
+Das Spiel braucht keine weiteren Assets. Welt, Inseln, Tiere und Oberfläche entstehen beim
+Start aus Code.
+
+## 3. Veröffentlichen und Datenspeicher
+
+1. **Datei → Auf Roblox veröffentlichen** (DataStores und Gamepässe brauchen eine
+   veröffentlichte Erfahrung).
+2. **Spieleinstellungen → Sicherheit → „Studio-Zugriff auf API-Dienste aktivieren“**
+   einschalten, damit Spielstände auch beim Testen in Studio gespeichert werden.
+   Ohne diese Einstellung nutzt der Server automatisch einen temporären Speicher. Im Spiel
+   erscheint dann der Hinweis „Testmodus: Spielstände werden nicht gespeichert“.
+3. **Spieleinstellungen → Allgemein:**
+   * **Max. Spieler = 8.** Jeder Server hat 8 Inselplätze (`GameConfig.MaxPlots`). Ein
+     neunter Spieler würde höflich abgewiesen.
+   * Genre und Geräte: Computer, Smartphone, Tablet und Konsole aktivieren. Die Oberfläche
+     unterstützt alle vier.
+4. **Avatar:** Die Einstellungen aus `default.project.json` (Laufgeschwindigkeit 20, Zoom
+   160) werden durch Rojo gesetzt. R15 und R6 funktionieren beide.
+
+## 4. Gamepässe und Entwicklerprodukte
+
+Alle Käufe sind in `src/shared/Config/Monetization.luau` beschrieben. Steht dort `id = 0`,
+zeigt der Shop „noch nicht eingerichtet“ an und verkauft nichts.
+
+1. Im **Creator Dashboard → Erfahrung → Monetarisierung** anlegen:
+
+   **Gamepässe**
+
+   | key | Name | Vorgeschlagener Preis (Robux) |
+   |---|---|---|
+   | `vip` | VIP | 399 |
+   | `doubleCoins` | 2x Münzen | 249 |
+   | `superLuck` | Super-Glück | 299 |
+   | `petStorage` | +150 Tierplätze | 149 |
+   | `extraEquip` | +3 Tiere ausrüsten | 349 |
+   | `autoCollect` | Auto-Einsammeln | 99 |
+   | `autoThrow` | Auto-Wurf | 199 |
+   | `fastReload` | Schnelles Nachladen | 149 |
+   | `offlinePro` | Offline-Profi | 129 |
+
+   **Entwicklerprodukte**
+
+   | key | Name | Vorgeschlagener Preis (Robux) |
+   |---|---|---|
+   | `gems_small` | Handvoll Gems | 49 |
+   | `gems_medium` | Beutel Gems | 199 |
+   | `gems_large` | Truhe Gems | 399 |
+   | `gems_huge` | Schatz an Gems | 899 |
+   | `coins_pack` | Münzregen | 79 |
+   | `luck_pack` | Glücks-Paket | 99 |
+
+2. Die erzeugten IDs bei `id = …` des jeweiligen Eintrags eintragen und erneut
+   veröffentlichen.
+3. Zum Testen in Studio kann `StudioGrantAllPasses = true` gesetzt werden. Das wirkt nur in
+   Studio und gibt alle Gamepässe frei.
+
+Die Kaufabwicklung (`MonetizationService`) ist idempotent:
+
+* Jede PurchaseId wird nur einmal gutgeschrieben.
+* `PurchaseGranted` wird erst nach erfolgreichem Speichern gemeldet.
+* Ein Gamepass-Kauf wirkt sofort, ohne dass der Spieler neu beitreten muss.
+
+## 5. Musik und Klänge (optional)
+
+* Effekte nutzen eingebaute Roblox-Klänge (`rbxasset://sounds/...`). Eigene Klänge lassen
+  sich in `src/client/Core/Sound.luau` unter `Sound.Library` eintragen.
+* Musik: Jede Welt hat einen prozeduralen Musik-Sequenzer (Tempo, Tonleiter, Melodie, Bass in
+  `Config/Worlds.luau` → `music`). Für eigene, hochgeladene Musik `music.assetId =
+  "rbxassetid://<ID>"` setzen; dann wird diese Spur statt des Sequenzers gespielt.
+
+## 6. Entwicklung
+
+```bash
+lune run tests/run.luau              # alle Tests (Einheit, Client, Integration, Balancing)
+lune run tests/run.luau integration  # nur Specs, deren Dateiname "integration" enthält
+selene src                           # Linter
+stylua src tests                     # formatieren (zweimal ausführen, dann --check)
+stylua --check src tests
+rojo build -o build/WirfEinEi.rbxlx  # Place-Datei bauen
+```
+
+### Neue Inhalte hinzufügen
+
+| Inhalt | Ort | Hinweise |
+|---|---|---|
+| Tier | `Config/Animals.luau` → `add(id, name, welt, seltenheit, faktor, aussehen)` | Modell entsteht aus `type`, Farben und Accessoires |
+| Ei | `Config/Eggs.luau` → `egg({...})` | Chancen-Pool muss 100 % ergeben (Test prüft das) |
+| Katapult | `Config/Catapults.luau` | `upgradeBase`, Leistungswerte; Balancing-Test prüft den Fortschritt |
+| Welt | `Config/Worlds.luau` | Biom, Farben, Musik, Freischaltbedingungen |
+| Kosmetik | `Config/Cosmetics.luau` | Slot `title`, `trail`, `eggSkin` oder `catapultSkin` |
+| Event | `Config/Events.luau` | Wochenrotation, Event-Ei und Marken |
+| Daten-Feld | `Logic/DataSchema.luau` → `default()` | bei Umbenennungen eine Migration `migrations[v]` ergänzen und `Version` erhöhen |

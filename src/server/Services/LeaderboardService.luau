@@ -106,7 +106,11 @@ function LeaderboardService.submit(player: Player, force: boolean?)
 		return -- Testspieler in Studio
 	end
 	local now = os.clock()
-	if not force and lastSubmitTime[userId] and now - lastSubmitTime[userId] < 60 then
+	if
+		not force
+		and lastSubmitTime[userId]
+		and now - lastSubmitTime[userId] < GameConfig.Leaderboard.SubmitInterval
+	then
 		return
 	end
 	lastSubmitTime[userId] = now

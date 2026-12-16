@@ -108,8 +108,8 @@ GameConfig.Security = {
 }
 
 GameConfig.Leaderboard = {
-	RefreshInterval = 120,
-	UpdateInterval = 150,
+	RefreshInterval = 120, -- Sekunden zwischen zwei Lesungen der globalen Listen
+	SubmitInterval = 60, -- Sekunden: höchstens so oft werden die Werte eines Spielers geschrieben
 	TopCount = 50,
 }
 

@@ -158,7 +158,10 @@ function IslandService.assign(player: Player)
 			return
 		end
 	end
+	-- Ohne eigene Insel ist das Spiel nicht spielbar. Normalerweise verhindert die
+	-- Spielereinstellung "Max. Spieler = GameConfig.MaxPlots" diesen Fall.
 	warn("[IslandService] Kein freies Grundstück für " .. player.Name)
+	player:Kick("Dieser Server ist voll – alle Inseln sind vergeben. Bitte tritt einem anderen Server bei.")
 end
 
 function IslandService.release(player: Player)

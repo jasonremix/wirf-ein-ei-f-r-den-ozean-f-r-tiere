@@ -462,6 +462,6 @@ print(string.format("\n%d Spec-Dateien, %d bestanden, %d fehlgeschlagen", count,
 for _, f in ipairs(results.failures) do
 	print("\n✗ " .. f.name .. "\n  " .. string.gsub(f.err, "\n", "\n  "))
 end
-if results.failed > 0 then
-	process.exit(1)
-end
+-- Explizit beenden: Die Client-Specs planen echte task.delay-Aufräumarbeiten (Toasts, Banner), die
+-- sonst nach der Auswertung auf bereits zurückgesetzter Test-Oberfläche laufen würden.
+process.exit(if results.failed > 0 then 1 else 0)

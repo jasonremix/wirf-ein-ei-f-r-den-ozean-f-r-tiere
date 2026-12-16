@@ -67,6 +67,17 @@ describe("Konfiguration", function()
 			end
 		end
 	end)
+	it("Ei-Chancen ergeben jeweils 100 %", function()
+		for _, e in ipairs(Eggs.List) do
+			local sum = 0
+			for _, p in ipairs(e.pool) do
+				sum += p.chance
+			end
+			if math.abs(sum - 100) > 1e-6 then
+				error(string.format("Chancen von %s ergeben %.4f %%", e.id, sum))
+			end
+		end
+	end)
 	it("Event-Eier verweisen auf existierende Events", function()
 		for _, e in ipairs(Eggs.List) do
 			if e.currency == "tokens" then
