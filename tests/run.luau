@@ -417,8 +417,15 @@ end
 if process.args[1] == "--script" then
 	local path = process.args[2]
 	local source = FILES[path] or fs.readFile(if string.sub(path, 1, 1) == "/" then path else ROOT .. path)
-	local env =
-		{ require = customRequire, game = game, ARGS = { table.unpack(process.args, 3) }, writeFile = fs.writeFile }
+	local env = {
+		require = customRequire,
+		game = game,
+		ARGS = { table.unpack(process.args, 3) },
+		writeFile = fs.writeFile,
+		jsonEncode = function(v)
+			return serde.encode("json", v)
+		end,
+	}
 	for k, v in pairs(baseEnv) do
 		env[k] = v
 	end
