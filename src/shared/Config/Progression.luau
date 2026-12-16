@@ -1,5 +1,5 @@
 --!strict
--- Tägliche Belohnungen, Rebirth-Shop, Tränke (Boosts) und Tier-Evolution.
+-- Tägliche Belohnungen, Rebirth-Shop, Tränke (Boosts), Tier-Evolution und Tierlexikon.
 
 export type DailyReward = { day: number, kind: string, amount: number, label: string, item: string? }
 export type Perk = {
@@ -21,6 +21,8 @@ export type Boost = {
 	icon: string,
 }
 export type EvoTier = { tier: number, name: string, multiplier: number, color: string? }
+-- Lexikon-Stufe einer Welt: Anteil gefundener Arten, Gems (× Weltfaktor), dauerhafter Münzbonus
+export type CollectionTier = { share: number, gems: number, coinBonus: number? }
 
 local daily: { DailyReward } = {
 	{ day = 1, kind = "coins", amount = 600, label = "Münzen" },
@@ -152,6 +154,15 @@ return {
 	BoostById = boostById,
 	Evolution = evo,
 	MaxEvo = 3,
+	Collection = {
+		Tiers = {
+			{ share = 0.25, gems = 10 },
+			{ share = 0.5, gems = 20 },
+			{ share = 0.75, gems = 40 },
+			{ share = 1, gems = 100, coinBonus = 0.05 }, -- Welt komplett: +5 % Münzen für immer
+		} :: { CollectionTier },
+		WorldGemScale = 0.5, -- +50 % Gems je weiterer Welt
+	},
 	Rebirth = {
 		BaseCost = 5000000, -- Münzen für den ersten Rebirth
 		CostGrowth = 8,

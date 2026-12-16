@@ -177,6 +177,16 @@ describe("Oberfläche", function()
 		full.stats.throws = 10
 		full.catapults.levels = { cat_holz = { power = 2 } }
 		expect(string.sub(Goals.next(full).id, 1, 5)).toBe("world")
+		-- erreichte Lexikon-Stufe geht vor dem nächsten Weltziel
+		local Collection = require(Shared.Logic.Collection)
+		for i = 1, 3 do
+			full.discovered[Collection.animalsOf("tropical")[i].id] = true
+		end
+		local g = Goals.next(full)
+		expect(g.id).toBe("index")
+		expect(g.panel).toBe("index")
+		full.collection.tropical = 1
+		expect(string.sub(Goals.next(full).id, 1, 5)).toBe("world")
 	end)
 end)
 
@@ -185,6 +195,7 @@ describe("Menüs", function()
 	local PANEL_MODULES = {
 		"Eggs",
 		"Pets",
+		"Index",
 		"Upgrades",
 		"Island",
 		"Worlds",
@@ -406,6 +417,58 @@ describe("Menüs", function()
 		Trade.onClosed({ id = "t1", reason = "Abgebrochen", success = false })
 		expect(Trade.session).toBe(nil)
 		expect(w:FindFirstChild("Players", true) ~= nil).toBeTruthy()
+		Panels.close()
+		expectNoErrors()
+	end)
+
+	it("Tierlexikon: Schattenrisse, Fortschritt, Abholen und Abzeichen", function()
+		local Kit = require(Client.UI.Kit)
+		local HUD = require(Client.UI.HUD)
+		local Collection = require(Shared.Logic.Collection)
+		local data = sampleProfile()
+		local tropical = Collection.animalsOf("tropical")
+		for i = 1, 3 do
+			data.discovered[tropical[i].id] = true
+		end
+		Net.dispatch("DataFull", data)
+		expect(HUD.refs.indexBadge.Visible).toBe(true)
+		expect(HUD.refs.moreBadge.Visible).toBe(true)
+		responders.ClaimCollection = function(world)
+			return { ok = true, data = { world = world, tier = 1, gems = 10, coinBonus = 0, found = 3, total = 11 } }
+		end
+		Panels.open("index")
+		Panels.flushNow()
+		local w = Panels.window("index")
+		local grid = w:FindFirstChild("Grid", true)
+		local cards, unknown = 0, 0
+		for _, c in ipairs(grid:GetChildren()) do
+			if string.sub(c.Name, 1, 7) == "Animal_" then
+				cards += 1
+				if c:FindFirstChild("Unknown") then
+					unknown += 1
+				end
+			end
+		end
+		expect(cards).toBe(11)
+		expect(unknown).toBe(8)
+		expect(w:FindFirstChild("Tab_tropical", true).Text).toBe("🌴 3/11")
+		local claim = w:FindFirstChild("Claim", true)
+		expect(Kit.isEnabled(claim)).toBe(true)
+		expect(string.find(claim.Text, "Abholen", 1, true) ~= nil).toBeTruthy()
+		H.click(claim)
+		expect(lastRequest("ClaimCollection").args[1]).toBe("tropical")
+		-- Server bestätigt: Stufe 1 abgeholt -> Abzeichen weg, nächste Stufe braucht 6 Arten
+		Net.dispatch("Data", { collection = { tropical = 1 } })
+		Panels.flushNow()
+		expect(HUD.refs.indexBadge.Visible).toBe(false)
+		expect(Kit.isEnabled(claim)).toBe(false)
+		expect(string.find(claim.Text, "Noch 3 Arten", 1, true) ~= nil).toBeTruthy()
+		expect(w:FindFirstChild("Tier1", true).Text).toBe("✓")
+		-- Event-Reiter: nur Anzeige, keine Belohnungen
+		Panels.open("index", { world = "event" })
+		Panels.flushNow()
+		expect(claim.Visible).toBe(false)
+		expect(w:FindFirstChild("Tier1", true).Visible).toBe(false)
 		Panels.close()
 		expectNoErrors()
 	end)

@@ -12,6 +12,7 @@ local Monetization = require(Config.Monetization)
 local Animals = require(Config.Animals)
 local Worlds = require(Config.Worlds)
 local Formulas = require(script.Parent.Formulas)
+local Collection = require(script.Parent.Collection)
 
 local Stats = {}
 
@@ -108,10 +109,11 @@ local function rebirthMult(profile: any): number
 	return 1 + profile.rebirths * Progression.Rebirth.CoinBonusPerRebirth
 end
 
--- Gemeinsame Münz-Multiplikatoren (Gamepässe, Boosts, Events, Rebirth, Perk)
+-- Gemeinsame Münz-Multiplikatoren (Gamepässe, Boosts, Events, Rebirth, Perk, Lexikon)
 local function globalCoinMult(profile: any, ctx: Context): number
 	local m = rebirthMult(profile)
 	m *= 1 + Stats.perk(profile, "coins") * Progression.PerkById.coins.perLevel
+	m *= 1 + Collection.bonus(profile) -- komplett gesammelte Welten im Tierlexikon
 	if ctx.passes.doubleCoins then
 		m *= 1 + Monetization.Effects.doubleCoins
 	end

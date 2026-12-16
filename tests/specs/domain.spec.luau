@@ -13,6 +13,7 @@ local ThrowActions = require(Domain.ThrowActions)
 local IslandActions = require(Domain.IslandActions)
 local EconomyActions = require(Domain.EconomyActions)
 local TradeLogic = require(Domain.TradeLogic)
+local Collection = require(Shared.Logic.Collection)
 
 local function makeCtx(opts)
 	opts = opts or {}
@@ -316,6 +317,74 @@ describe("Tiere", function()
 		expect(r.placed).toBe(2)
 		expect(p.pets[best].station ~= nil).toBeTruthy()
 		expect(Stats.incomePerSecond(p, Stats.context({}, 0, 0))).toBeGreaterThan(Animals.ById.trop_kraken.income)
+	end)
+end)
+
+describe("Tierlexikon", function()
+	it("Stufen werden nach gefundenen Arten freigeschaltet und genau einmal abgeholt", function()
+		local p, ctx = DataSchema.default(), makeCtx()
+		local list = Collection.animalsOf("tropical")
+		expect(#list).toBe(11)
+		-- von häufig nach selten sortiert
+		expect(list[1].rarity).toBe("common")
+		expect(list[#list].rarity).toBe("secret")
+		local st = Collection.status(p, "tropical")
+		expect(st.found).toBe(0)
+		expect(st.claimable).toBe(false)
+		expect(st.nextNeed).toBe(3)
+		expect((PetActions.claimCollection(p, ctx, "tropical"))).toBe(false)
+		for i = 1, 3 do
+			PetActions.give(p, ctx, list[i].id)
+		end
+		-- doppelte Art zählt nicht doppelt
+		PetActions.give(p, ctx, list[1].id)
+		expect((Collection.found(p, "tropical"))).toBe(3)
+		local gems = p.gems
+		local ok, err, r = PetActions.claimCollection(p, ctx, "tropical")
+		expect(ok).toBe(true)
+		expect(err).toBe(nil)
+		expect(r.tier).toBe(1)
+		expect(p.gems).toBe(gems + r.gems)
+		expect(p.collection.tropical).toBe(1)
+		expect(ctx.dirtyKeys.collection and ctx.dirtyKeys.gems).toBeTruthy()
+		-- zweimal abholen geht nicht
+		expect((PetActions.claimCollection(p, ctx, "tropical"))).toBe(false)
+		expect(p.gems).toBe(gems + r.gems)
+		expect((PetActions.claimCollection(p, ctx, "gibtsnicht"))).toBe(false)
+		expect((PetActions.claimCollection(p, ctx, "event"))).toBe(false)
+	end)
+	it("spätere Welten geben mehr Gems, komplette Welten dauerhaft mehr Münzen", function()
+		local g1 = Collection.reward("tropical", 1)
+		local g6 = Collection.reward("galaxy", 1)
+		expect(g6).toBeGreaterThan(g1)
+		local p, ctx = DataSchema.default(), makeCtx()
+		local sctx = Stats.context({}, 0, 0)
+		local before = Stats.incomeMultiplier(p, sctx)
+		for _, a in ipairs(Collection.animalsOf("frozen")) do
+			p.discovered[a.id] = true
+		end
+		for tier = 1, #Collection.Tiers do
+			local ok, _, r = PetActions.claimCollection(p, ctx, "frozen")
+			expect(ok).toBe(true)
+			expect(r.tier).toBe(tier)
+		end
+		expect((PetActions.claimCollection(p, ctx, "frozen"))).toBe(false)
+		expect(Collection.status(p, "frozen").nextTier).toBe(nil)
+		expect(Collection.bonus(p)).toBeNear(0.05, 1e-9)
+		expect(Stats.incomeMultiplier(p, sctx)).toBeNear(before * 1.05, 1e-9)
+		-- Lexikon und Bonus bleiben nach einem Rebirth erhalten
+		p.coins = Formulas.rebirthCost(0)
+		expect((EconomyActions.rebirth(p, ctx))).toBe(true)
+		expect(Collection.bonus(p)).toBeNear(0.05, 1e-9)
+		expect((Collection.found(p, "frozen"))).toBe(11)
+	end)
+	it("übersteht kaputte Speicherdaten", function()
+		local p = DataSchema.prepare({ version = 3, collection = { tropical = 99, frozen = "x" } })
+		expect(Collection.claimed(p, "tropical")).toBe(#Collection.Tiers)
+		expect(Collection.claimed(p, "frozen")).toBe(0)
+		local q = DataSchema.prepare({ version = 3, collection = "kaputt" })
+		expect(type(q.collection)).toBe("table")
+		expect(Collection.bonus(q)).toBe(0)
 	end)
 end)
 

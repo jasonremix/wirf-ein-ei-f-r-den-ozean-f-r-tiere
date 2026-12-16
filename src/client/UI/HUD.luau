@@ -14,10 +14,12 @@ local GameConfig = require(Shared.Config.GameConfig)
 local Format = require(Shared.Logic.Format)
 local Formulas = require(Shared.Logic.Formulas)
 local Stats = require(Shared.Logic.Stats)
+local Collection = require(Shared.Logic.Collection)
 
 local Theme = require(script.Parent.Theme)
 local Kit = require(script.Parent.Kit)
 local Root = require(script.Parent.Root)
+local Fx = require(script.Parent.Fx)
 local Panels = require(script.Parent.Panels)
 local Goals = require(script.Parent.Goals)
 local Notify = require(script.Parent.Notify)
@@ -44,6 +46,7 @@ HUD.MENU = {
 	{ id = "worlds", icon = "🗺️", caption = "Welten", color = C.purple, primary = true },
 	{ id = "shop", icon = "🛒", caption = "Shop", color = C.pink, primary = true },
 	{ id = "daily", icon = "🎁", caption = "Täglich", color = C.red, primary = true },
+	{ id = "index", icon = "📖", caption = "Lexikon", color = Theme.hex("#8B5CF6") },
 	{ id = "rebirth", icon = "🔄", caption = "Rebirth", color = C.yellow },
 	{ id = "events", icon = "🎉", caption = "Event", color = C.teal },
 	{ id = "cosmetics", icon = "🎨", caption = "Stil", color = Theme.hex("#FF8AD8") },
@@ -174,6 +177,8 @@ local function buildCurrencies(layer: Frame)
 	refs.rp = pill(f, "RebirthPoints", "🔄", C.rebirth, 116, 3)
 	refs.tokens = pill(f, "Tokens", "🎉", C.teal, 130, 4)
 	refs.gemsPlus = plusButton(refs.gems, "products")
+	Fx.targets.coins = refs.coins.Parent :: GuiObject
+	Fx.targets.gems = refs.gems.Parent :: GuiObject
 	refs.rpFrame = refs.rp.Parent
 	refs.tokenFrame = refs.tokens.Parent
 	refs.tokenIcon = (refs.tokens.Parent :: Instance):FindFirstChild("Icon")
@@ -289,6 +294,7 @@ local function buildMenu(layer: Frame)
 	refs.dailyBadge = Kit.badge(refs.menu.daily)
 	refs.eventBadge = Kit.badge(refs.menu.events)
 	refs.tradeBadge = Kit.badge(refs.menu.trade)
+	refs.indexBadge = Kit.badge(refs.menu.index, "🎁")
 	refs.moreBadge = Kit.badge(refs.moreButton)
 
 	-- Schnellreise: zwei Reihen breiter Knöpfe mit Beschriftung
@@ -681,10 +687,42 @@ end
 ------------------------------------------------------------------------------------------
 -- Aktualisierung
 ------------------------------------------------------------------------------------------
+-- Münzen und Gems zählen sichtbar hoch, statt zu springen (Ausgaben werden sofort angezeigt)
+local COUNT_TIME = 0.6
+type Counter = { label: TextLabel, shown: number, from: number, target: number, t: number }
+local counters: { [string]: Counter } = {}
+
+local function setCounter(key: string, label: TextLabel, value: number)
+	local c = counters[key]
+	if not c or value < c.target then
+		counters[key] = { label = label, shown = value, from = value, target = value, t = COUNT_TIME }
+		label.Text = Format.number(value)
+		return
+	end
+	if value == c.target then
+		return
+	end
+	c.from = c.shown
+	c.target = value
+	c.t = 0
+	Fx.pop(label.Parent :: GuiObject, 0.08)
+end
+
+local function tickCounters(dt: number)
+	for _, c in pairs(counters) do
+		if c.t < COUNT_TIME then
+			c.t = math.min(COUNT_TIME, c.t + dt)
+			local p = 1 - (1 - c.t / COUNT_TIME) ^ 3
+			c.shown = if c.t >= COUNT_TIME then c.target else c.from + (c.target - c.from) * p
+			c.label.Text = Format.number(if c.t >= COUNT_TIME then c.target else math.floor(c.shown))
+		end
+	end
+end
+
 local function updateCurrencies()
 	local d = State.data
-	refs.coins.Text = Format.number(d.coins)
-	refs.gems.Text = Format.number(d.gems)
+	setCounter("coins", refs.coins, d.coins)
+	setCounter("gems", refs.gems, d.gems)
 	refs.rp.Text = Format.number(d.rebirthPoints)
 	refs.rpFrame.Visible = d.rebirths > 0 or d.rebirthPoints > 0
 	local e = State.activeEvent()
@@ -821,7 +859,18 @@ function HUD.setBuildVisible(visible: boolean)
 end
 
 local elapsed = 0
+local function updateMoreBadge()
+	-- Hinweis auf "Mehr", solange dahinter etwas wartet
+	refs.moreBadge.Visible = refs.eventBadge.Visible or refs.tradeBadge.Visible or refs.indexBadge.Visible
+end
+
+local function updateIndex()
+	refs.indexBadge.Visible = State.data ~= nil and Collection.claimableCount(State.data) > 0
+	updateMoreBadge()
+end
+
 local function onHeartbeat(dt: number)
+	tickCounters(dt)
 	elapsed += dt
 	if elapsed < 1 then
 		return
@@ -835,8 +884,7 @@ local function onHeartbeat(dt: number)
 	updateEvent()
 	updateLive()
 	updateDaily()
-	-- Hinweis auf "Mehr", solange dahinter etwas wartet
-	refs.moreBadge.Visible = refs.eventBadge.Visible or refs.tradeBadge.Visible
+	updateMoreBadge()
 end
 
 local initialized = false
@@ -860,15 +908,26 @@ function HUD.init()
 	)
 	State.watch({ "level", "xp", "worlds", "rebirths" }, updateLevel)
 	State.watch({ "pets", "island", "perks", "boosts", "passes", "rebirths", "worlds", "event" }, updateIncome)
-	State.watch(
-		{ "stats", "island", "island.pending", "pets", "catapults", "worlds", "level", "rebirths", "coins", "settings" },
-		updateGoal
-	)
+	State.watch({
+		"stats",
+		"island",
+		"island.pending",
+		"pets",
+		"catapults",
+		"worlds",
+		"level",
+		"rebirths",
+		"coins",
+		"settings",
+		"discovered",
+		"collection",
+	}, updateGoal)
 	State.watch({ "boosts", "passes" }, updateBoosts)
 	State.watch({ "event", "session" }, updateEvent)
 	State.watch({ "live", "session" }, updateLive)
 	State.watch({ "live" }, updateIncome)
 	State.watch({ "daily", "session" }, updateDaily)
+	State.watch({ "discovered", "collection" }, updateIndex)
 	RunService.Heartbeat:Connect(onHeartbeat)
 
 	-- Hinweistext je nach Eingabegerät

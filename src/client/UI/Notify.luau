@@ -9,12 +9,15 @@ local Animals = require(Shared.Config.Animals)
 local Rarities = require(Shared.Config.Rarities)
 local Progression = require(Shared.Config.Progression)
 local Format = require(Shared.Logic.Format)
+local Collection = require(Shared.Logic.Collection)
 local AnimalModels = require(Shared.Visual.AnimalModels)
 
 local Theme = require(script.Parent.Theme)
 local Kit = require(script.Parent.Kit)
 local Root = require(script.Parent.Root)
+local Fx = require(script.Parent.Fx)
 local Sound = require(script.Parent.Parent.Core.Sound)
+local State = require(script.Parent.Parent.Core.State)
 
 local C = Theme.Colors
 local Notify = {}
@@ -449,15 +452,6 @@ export type RevealOpts = {
 	duration: number?, -- schließt danach von selbst
 }
 
-local CONFETTI = {
-	Color3.fromRGB(255, 90, 90),
-	Color3.fromRGB(255, 210, 60),
-	Color3.fromRGB(90, 230, 110),
-	Color3.fromRGB(80, 180, 255),
-	Color3.fromRGB(200, 110, 255),
-	Color3.fromRGB(255, 140, 210),
-}
-
 local revealClose: (() -> ())? = nil
 local revealCount = 0
 
@@ -602,6 +596,22 @@ function Notify.reveal(o: RevealOpts): (() -> ())?
 			z = 64,
 		})
 	end
+	if o.isNew and State.data then
+		-- Freischaltmoment: Fortschritt im Tierlexikon dieser Welt
+		local found, total = Collection.found(State.data, animal.world)
+		if not Collection.isDiscovered(State.data, animal.id) then
+			found += 1 -- Datenabgleich noch unterwegs
+		end
+		Kit.label(info, string.format("📖 Neu im Lexikon  •  %d / %d", found, total), {
+			name = "Index",
+			size = UDim2.new(1, 0, 0, 26),
+			textSize = 22,
+			color = Theme.hex("#E2D4FF"),
+			stroke = true,
+			order = 5,
+			z = 64,
+		})
+	end
 	Kit.label(screen, "Zum Überspringen tippen", {
 		name = "Skip",
 		size = UDim2.new(1, 0, 0, 26),
@@ -613,23 +623,7 @@ function Notify.reveal(o: RevealOpts): (() -> ())?
 	})
 
 	-- Konfetti
-	local rng = Random.new(revealCount * 7919)
-	local pieces = if rarity.order >= 5 or o.isNew then 36 else 18
-	for i = 1, pieces do
-		local x = rng:NextNumber(0.02, 0.98)
-		local c = Kit.frame(screen, {
-			name = "Confetti",
-			size = UDim2.fromOffset(rng:NextInteger(8, 14), rng:NextInteger(14, 22)),
-			pos = UDim2.new(x, 0, 0, -30 - rng:NextInteger(0, 160)),
-			color = CONFETTI[(i % #CONFETTI) + 1],
-			z = 62,
-		})
-		c.Rotation = rng:NextInteger(0, 180)
-		Kit.tween(c, rng:NextNumber(2.2, 3.6), {
-			Position = UDim2.new(x + rng:NextNumber(-0.08, 0.08), 0, 1, 40),
-			Rotation = c.Rotation + rng:NextInteger(180, 720),
-		}, Enum.EasingStyle.Sine, Enum.EasingDirection.In)
-	end
+	Fx.confetti(screen, if rarity.order >= 5 or o.isNew then 36 else 18, 62, revealCount * 7919)
 
 	local closed = false
 	local function close()

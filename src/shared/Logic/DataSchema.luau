@@ -76,7 +76,8 @@ function DataSchema.default(): { [string]: any }
 		},
 		events = {},
 		codes = {}, -- eingelöste Codes: CODE -> Zeitpunkt
-		discovered = {}, -- bereits gefundene Tierarten: Tier-ID -> true (für "NEU!")
+		discovered = {}, -- bereits gefundene Tierarten: Tier-ID -> true (für "NEU!" und das Lexikon)
+		collection = {}, -- abgeholte Lexikon-Stufen: Welt-ID -> Anzahl
 		receipts = {},
 		likesGiven = {},
 		visitsGiven = {},
@@ -158,6 +159,7 @@ local DYNAMIC = {
 	events = true,
 	codes = true,
 	discovered = true,
+	collection = true,
 	receipts = true,
 	likesGiven = true,
 	visitsGiven = true,

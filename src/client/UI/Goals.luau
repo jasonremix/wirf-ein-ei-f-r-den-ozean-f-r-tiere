@@ -9,6 +9,7 @@ local Worlds = require(Shared.Config.Worlds)
 local Formulas = require(Shared.Logic.Formulas)
 local Format = require(Shared.Logic.Format)
 local Stats = require(Shared.Logic.Stats)
+local Collection = require(Shared.Logic.Collection)
 
 local Goals = {}
 
@@ -66,6 +67,20 @@ function Goals.next(profile: any): Goal?
 			text = "Sammle " .. Format.number(profile.island.pending) .. " 🪙 von deiner Insel ein",
 			action = "collect",
 		}
+	end
+	-- Erreichte Lexikon-Stufe wartet aufs Abholen
+	for _, w in ipairs(Worlds.List) do
+		local c = Collection.status(profile, w.id)
+		if c.claimable then
+			local gems = Collection.reward(w.id, c.nextTier :: number)
+			return {
+				id = "index",
+				text = string.format("Tierlexikon %s: Hole +%d 💎 ab", w.icon, gems),
+				progress = 1,
+				progressText = string.format("%d / %d Arten", c.found, c.total),
+				panel = "index",
+			}
+		end
 	end
 	-- Nächste Welt
 	for _, w in ipairs(Worlds.List) do

@@ -58,6 +58,16 @@ local function sampleProfile()
 			p.pets["p" .. n] = { id = a.id, evo = n % 3, locked = n == 2, equipped = n <= 4 }
 		end
 	end
+	-- Lexikon: gefundene Arten (inkl. aller Tiere im Inventar), erste Tropen-Stufe schon abgeholt
+	for _, pet in pairs(p.pets) do
+		p.discovered[pet.id] = true
+	end
+	for i, a in ipairs(Animals.List) do
+		if a.world == "tropical" and i % 2 == 0 then
+			p.discovered[a.id] = true
+		end
+	end
+	p.collection = { tropical = 1 }
 	return p
 end
 

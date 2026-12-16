@@ -43,6 +43,7 @@ App.started = false
 local PANELS = {
 	"Eggs",
 	"Pets",
+	"Index",
 	"Upgrades",
 	"Island",
 	"Worlds",
