@@ -97,6 +97,12 @@ braucht es nur für ein neues Spiel oder neue Artikel.
    veröffentlichen.
 3. Zum Testen in Studio kann `StudioGrantAllPasses = true` gesetzt werden. Das wirkt nur in
    Studio und gibt alle Gamepässe frei.
+4. **Wichtig beim Testen im Live-Spiel:** Roblox legt jeden Gamepass automatisch ins Inventar
+   seines Erstellers. Das Konto, das die Pässe angelegt hat, besitzt deshalb alle Pässe, ohne sie
+   gekauft zu haben, und sieht im Spiel alles freigeschaltet. Das ist kein Fehler im Spiel. Das
+   normale Spielerlebnis lässt sich nur mit einem zweiten Konto prüfen.
+5. Alte Gamepässe aus früheren Spielen im selben Universum lassen sich nicht löschen, nur vom
+   Verkauf nehmen („DJ PASS“ und „GAME ON PASS“ sind deshalb nicht mehr käuflich).
 
 Die Kaufabwicklung (`MonetizationService`) ist idempotent:
 

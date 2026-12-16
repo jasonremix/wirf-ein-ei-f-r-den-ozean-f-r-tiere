@@ -33,7 +33,8 @@ müssen einmal von Hand geprüft werden:
   das rechnerisch etwa 40 von 140 Schreibvorgängen pro Minute. Das sollte im Live-Betrieb trotzdem
   einmal in der Developer Console (DataStores) beobachtet werden.
 * **Käufe:** Je einen Gamepass und ein Produkt mit echten IDs in Studio testen (Testkäufe sind
-  kostenlos).
+  kostenlos). Im Live-Spiel mit einem zweiten Konto testen, denn das Ersteller-Konto besitzt alle
+  Gamepässe automatisch.
 
 ## 3. Bewusste Grenzen
 
