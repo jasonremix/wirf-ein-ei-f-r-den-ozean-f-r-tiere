@@ -57,8 +57,8 @@ return {
 	Evolution = evo,
 	MaxEvo = 3,
 	Rebirth = {
-		BaseCost = 2000000, -- Münzen für den ersten Rebirth
-		CostGrowth = 6,
+		BaseCost = 5000000, -- Münzen für den ersten Rebirth
+		CostGrowth = 8,
 		CoinBonusPerRebirth = 0.5, -- +50 % Münzen pro Rebirth
 		BaseRP = 1,
 	},

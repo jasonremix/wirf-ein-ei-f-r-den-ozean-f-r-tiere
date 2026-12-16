@@ -44,31 +44,31 @@ export type Animal = {
 
 -- Basiswerte je Seltenheit (Welt 1)
 local RARITY_INCOME: { [string]: number } = {
-	common = 1,
-	uncommon = 2.6,
-	rare = 6.5,
-	epic = 17,
-	legendary = 48,
-	mythic = 150,
-	divine = 520,
-	secret = 2200,
-	exclusive = 900,
+	common = 5,
+	uncommon = 12,
+	rare = 30,
+	epic = 75,
+	legendary = 200,
+	mythic = 600,
+	divine = 2000,
+	secret = 7500,
+	exclusive = 3500,
 }
 
 local RARITY_POWER: { [string]: number } = {
-	common = 4,
-	uncommon = 8,
-	rare = 16,
-	epic = 32,
-	legendary = 65,
-	mythic = 130,
-	divine = 280,
-	secret = 650,
-	exclusive = 420,
+	common = 2,
+	uncommon = 4,
+	rare = 8,
+	epic = 15,
+	legendary = 30,
+	mythic = 60,
+	divine = 120,
+	secret = 260,
+	exclusive = 180,
 }
 
 -- Wurfkraft-Skalierung je Welt (Index)
-local WORLD_POWER_SCALE = { 1, 1.7, 2.9, 4.9, 8.3, 14 }
+local WORLD_POWER_SCALE = { 1, 1.5, 2.2, 3.2, 4.6, 6.5 }
 
 local list: { Animal } = {}
 local byId: { [string]: Animal } = {}

@@ -247,7 +247,8 @@ describe("Werte", function()
 		d.island.items.s1 = { kind = "building", id = "station", x = 0, z = 0, level = 1 }
 		d.pets.p1 = { id = "trop_krabbe", evo = 0, station = "s1" }
 		local ctx = Stats.context({}, 0, 0)
-		expect(Stats.incomePerSecond(d, ctx)).toBeNear(1, 1e-9)
+		local Animals = require(Shared.Config.Animals)
+		expect(Stats.incomePerSecond(d, ctx)).toBeNear(Animals.ById.trop_krabbe.income, 1e-9)
 	end)
 	it("ausgerüstete Tiere erhöhen Münzen pro Wurf", function()
 		local d = DataSchema.default()

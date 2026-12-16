@@ -80,7 +80,7 @@ end
 
 -- XP, die für den Aufstieg VON level auf level+1 nötig ist
 function Formulas.xpForLevel(level: number): number
-	return math.floor(40 * level ^ 1.6)
+	return math.floor(50 * level ^ 1.9)
 end
 
 function Formulas.xpFromThrow(distance: number): number

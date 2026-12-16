@@ -55,11 +55,11 @@ local buildings: { Building } = {
 local expansions: { Expansion } = {
 	{ level = 1, cells = 10, maxStations = 3, price = 0 },
 	{ level = 2, cells = 12, maxStations = 5, price = 2500 },
-	{ level = 3, cells = 14, maxStations = 7, price = 90000 },
-	{ level = 4, cells = 16, maxStations = 10, price = 4000000 },
-	{ level = 5, cells = 18, maxStations = 13, price = 250000000 },
-	{ level = 6, cells = 20, maxStations = 16, price = 20000000000 },
-	{ level = 7, cells = 22, maxStations = 20, price = 2000000000000 },
+	{ level = 3, cells = 14, maxStations = 7, price = 150000 },
+	{ level = 4, cells = 16, maxStations = 10, price = 15000000 },
+	{ level = 5, cells = 18, maxStations = 13, price = 1500000000 },
+	{ level = 6, cells = 20, maxStations = 16, price = 150000000000 },
+	{ level = 7, cells = 22, maxStations = 20, price = 15000000000000 },
 }
 
 local decorations: { Decoration } = {
