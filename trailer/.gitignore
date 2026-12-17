@@ -5,3 +5,5 @@ __pycache__/
 cinematic/assets/models/
 cinematic/audio/*.wav
 cinematic/audio/stems/
+viral/assets/models/
+viral/audio/*.wav

@@ -33,3 +33,34 @@ node <skill>/scripts/sfx.mjs cinematic && node <skill>/scripts/mix.mjs cinematic
 
 Die Musik wird unter der Stimme automatisch leiser (Ducking); die Stimme liegt in jeder Phrase
 6–21 dB über Musik und Effekten. Das Video hat keine Untertitel.
+
+## Virales Video (9:16, 22,5 s)
+
+`viral/` ist ein schneller Social-Schnitt aus denselben echten 3D-Szenen: Trailer-Schlag 16–64
+(Spannen → Abspann), darüber eine eigene Motion-Graphics-Ebene. Dazu gehören:
+- Hook-Frage
+- Kraft-Leiste mit 3·2·1
+- ABSCHUSS! mit Schockwelle
+- Speed-Lines und Meterzähler
+- Herzschlag beim Schlüpfen
+- Seltenheits-Walze, die auf GÖTTLICH landet
+- Konfetti
+- Zähler bis 78
+- Glitch-Schnitte durch die Welten
+- Abspann mit pulsierendem Knopf
+
+Zoom-Stöße, RGB-Versatz, Glitch und Körnung entstehen in `post()`.
+
+| Pfad | Inhalt |
+|------|--------|
+| `viral/film.js` | Trailer-Szenen (Zeit um 16 Schläge verschoben) + neue Grafik-Ebene |
+| `viral/audio/music.wav` | Trailer-Musik ab Schlag 16 (`ffmpeg -ss 7.497488 -t 22.5`) |
+| `viral/audio/vo.py` | Voice-Over: eine ElevenLabs-Aufnahme („Brian“, über Composio) mit Pausen, an den Pausen geschnitten und auf die Schläge gelegt |
+
+```bash
+# im Ordner trailer/ (Modelle wie oben nach viral/assets/models exportieren oder kopieren)
+node <skill>/scripts/render.mjs --film viral --format 9x16 --video-only
+uv run viral/audio/vo.py
+node <skill>/scripts/render.mjs --film viral --hits
+node <skill>/scripts/sfx.mjs viral && node <skill>/scripts/mix.mjs viral --vo-db 6
+```
