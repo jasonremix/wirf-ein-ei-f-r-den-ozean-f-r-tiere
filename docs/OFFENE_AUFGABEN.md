@@ -12,7 +12,7 @@ ist, was nur im echten Roblox geprüft werden kann und welche Grenzen bewusst ge
 | 2 | Für Tests **in Studio**: Studio-Zugriff auf API-Dienste aktivieren (Game Settings → Security). Auf den Live-Servern ist der DataStore immer verfügbar | Roblox Studio | Nur in Studio: Ohne Zugriff speichert das Spiel temporär und zeigt „Testmodus: Spielstände werden nicht gespeichert“. |
 | 3 | ~~Max. Spieler setzen~~ **erledigt 16.12.2026**: Servergröße 200 = `GameConfig.MaxPlots` (Version 63) | – | – |
 | 4 | Spieltest in Studio und auf echten Geräten (siehe §2) | Studio, Handy, Tablet, Konsole | Die Tests laufen ohne die Roblox-Engine (siehe TESTPROTOKOLL.md, „Was die Tests nicht abdecken“). |
-| 5 | ~~Abzeichen anlegen~~ **erledigt 17.12.2026**: 5 Abzeichen mit Symbolen per Open Cloud angelegt (im Gratis-Kontingent), IDs eingetragen | `src/shared/Config/Badges.luau`, SETUP.md §4 | – |
+| 5 | ~~Abzeichen anlegen~~ **erledigt 17.12.2026**: 5 Abzeichen mit Symbolen per Open Cloud angelegt (im Gratis-Kontingent), IDs eingetragen, Vergabe live seit Version 64 | `src/shared/Config/Badges.luau`, SETUP.md §4 | – |
 | 6 | **Entscheidung offen:** Das alte Abzeichen „Willkommen bei GAME ON“ stammt aus einem früheren Spiel im selben Universum. Es ist noch aktiv, wird von diesem Spiel aber nie vergeben. Entweder zu „Willkommen!“ umbauen (neuer Name und Symbol, Vergabe beim ersten Beitritt) oder deaktivieren | Creator Dashboard → Erfahrung → Engagement → Abzeichen | Es steht auf der Spielseite und ist für Spieler unerreichbar. |
 
 ## 2. Im echten Roblox prüfen
