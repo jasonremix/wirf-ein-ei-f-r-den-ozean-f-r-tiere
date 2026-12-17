@@ -7,3 +7,7 @@ roblox.yml
 *.lock
 .DS_Store
 lune.log
+
+# Python
+__pycache__/
+*.pyc
