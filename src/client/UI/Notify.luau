@@ -299,7 +299,7 @@ end
 ------------------------------------------------------------------------------------------
 -- Aufsteigende Texte (Münzen, Weite)
 ------------------------------------------------------------------------------------------
-function Notify.float(text: string, color: Color3?, offset: Vector2?)
+function Notify.float(text: string, color: Color3?, offset: Vector2?): TextLabel
 	local layer = Root.layer("Toasts")
 	local o = offset or Vector2.new(0, 0)
 	local l = Kit.label(layer, text, {
@@ -316,6 +316,7 @@ function Notify.float(text: string, color: Color3?, offset: Vector2?)
 	task.delay(1.45, function()
 		l:Destroy()
 	end)
+	return l
 end
 
 ------------------------------------------------------------------------------------------

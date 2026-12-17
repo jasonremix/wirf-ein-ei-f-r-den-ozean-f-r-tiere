@@ -62,6 +62,8 @@ local previewTimer = 0
 local scanTimer = 0
 local loaded: { [number]: { egg: Model, cat: Model } } = {}
 local camToken = 0
+local fovBase: number? = nil -- Sichtfeld vor laufenden Kamera-Impulsen
+local fovToken = 0
 local clock = 0 -- aufsummierte Spielzeit (Heartbeat)
 local autoPauseUntil = 0
 
@@ -301,6 +303,58 @@ local function attachTrail(egg: Model, trailId: string?)
 	trail.Parent = root
 end
 
+-- Kurzer Sichtfeld-Impuls (Abschuss, großer Fund); überlappende Impulse kehren zum selben Wert zurück
+function Catapult.fovKick(amount: number, seconds: number)
+	local cam = Workspace.CurrentCamera
+	if not cam then
+		return
+	end
+	local base = fovBase or cam.FieldOfView
+	fovBase = base
+	fovToken += 1
+	local token = fovToken
+	Anim.run(seconds, function(a)
+		if token == fovToken then
+			cam.FieldOfView = base + amount * math.sin(math.pi * a)
+		end
+	end, function()
+		if token == fovToken then
+			cam.FieldOfView = base
+			fovBase = nil
+		end
+	end)
+end
+
+-- Abschuss: Staubwolke am Boden und Funken am Wurfarm (fremde Würfe sparsamer, bei
+-- "Wenig Grafik" nur der eigene)
+function Catapult.launchFx(cat: Model, own: boolean, color: Color3?)
+	local root = cat.PrimaryPart
+	if not root or (not own and settings().lowGraphics == true) then
+		return
+	end
+	local holder = Util.part(fx(), {
+		name = "LaunchFx",
+		size = Vector3.new(1, 1, 1),
+		cf = CFrame.new(root.CFrame.Position + Vector3.new(0, 0.6, 0)),
+		transparency = 1,
+		shadow = false,
+	})
+	holder.CanCollide = false
+	holder.CanQuery = false
+	Util.particles(holder, "dust", nil, 1):Emit(if own then 16 else 6)
+	if own and not settings().lowGraphics then
+		local spark = Util.particles(holder, "sparkle", color or Color3.fromRGB(255, 230, 120), 1)
+		spark.Rate = 0
+		spark.Speed = NumberRange.new(10, 18)
+		spark.Acceleration = Vector3.new(0, -12, 0)
+		spark.SpreadAngle = Vector2.new(50, 50)
+		spark:Emit(18)
+	end
+	Anim.after(1.6, function()
+		holder:Destroy()
+	end)
+end
+
 local function cameraFollow(pos: Vector3, dt: number)
 	local cam = Workspace.CurrentCamera
 	if not cam then
@@ -405,9 +459,18 @@ function Catapult.upgradeFx(big: boolean)
 end
 
 -- Kamera bleibt während des Schlüpfens nah am Ei (bis kurz nach dem Aufplatzen)
-local function hatchCamera(pos: Vector3, seconds: number, token: number)
+-- Wackeln beim Aufplatzen je Seltenheit (Studs); darunter bleibt die Kamera ruhig
+function Catapult.shakeFor(rarityOrder: number): number
+	if rarityOrder < 5 then
+		return 0
+	end
+	return math.min(0.75, 0.25 + (rarityOrder - 5) * 0.15)
+end
+
+local function hatchCamera(pos: Vector3, seconds: number, token: number, shake: number?, shakeAt: number?)
 	local target = CFrame.lookAt(pos + Vector3.new(13, 8, -19), pos + Vector3.new(0, 2.5, 0))
-	Anim.run(seconds, function(_, _, dt)
+	local smooth: CFrame? = nil
+	Anim.run(seconds, function(_, elapsed, dt)
 		if token ~= camToken then
 			return
 		end
@@ -416,7 +479,17 @@ local function hatchCamera(pos: Vector3, seconds: number, token: number)
 			if cam.CameraType ~= Enum.CameraType.Scriptable then
 				cam.CameraType = Enum.CameraType.Scriptable
 			end
-			cam.CFrame = cam.CFrame:Lerp(target, math.clamp(dt * 3, 0, 1))
+			local base = (smooth or cam.CFrame):Lerp(target, math.clamp(dt * 3, 0, 1))
+			smooth = base
+			local offset = CFrame.new()
+			if shake and shake > 0 and shakeAt then
+				local t = elapsed - shakeAt
+				if t >= 0 and t < 0.6 then
+					local k = shake * (1 - t / 0.6)
+					offset = CFrame.new(math.noise(t * 28, 1.7) * k, math.noise(t * 28, 9.3) * k, 0)
+				end
+			end
+			cam.CFrame = base * offset
 		end
 	end, function()
 		if token == camToken then
@@ -503,7 +576,22 @@ function Catapult.fly(o: FlightOpts)
 	local token = camToken
 	local follow = o.own and settings().followCam == true
 	Sound.play(if o.own then "launch" else "whoosh", { volume = if o.own then 0.8 else 0.3 })
+	if follow then
+		Catapult.fovKick(7, 0.45)
+	end
+	-- Seltene Funde kündigen sich an: das eigene Ei beginnt in der zweiten Flughälfte zu leuchten
+	local rare = o.rarity and Rarities.ById[o.rarity]
+	local glowPending = o.own and rare ~= nil and rare.order >= 5 and not settings().lowGraphics
 	Anim.run(o.duration, function(a, _, dt)
+		if glowPending and a >= 0.5 then
+			glowPending = false
+			local eggRoot = egg.PrimaryPart
+			if eggRoot and rare then
+				local rc = Util.color(rare.color)
+				Util.particles(eggRoot, "sparkle", rc, 2.5)
+				Util.light(eggRoot, rc, 14, 2)
+			end
+		end
 		local p = path(a)
 		local ahead = path(math.min(1, a + 0.02))
 		local dir = ahead - p
@@ -539,7 +627,15 @@ function Catapult.fly(o: FlightOpts)
 			o.onLand()
 		end
 		if follow and token == camToken then
-			hatchCamera(landing, burstAt + 1.6, token)
+			local order = if r then r.order else 0
+			hatchCamera(landing, burstAt + 1.6, token, Catapult.shakeFor(order), burstAt)
+			if order >= 6 then
+				Anim.after(burstAt, function()
+					if token == camToken then
+						Catapult.fovKick(-6, 0.6)
+					end
+				end)
+			end
 		end
 	end)
 end
@@ -610,7 +706,13 @@ local function onLanded(result: any)
 		})
 	end
 	if result.coins and result.coins > 0 then
-		Notify.float("+" .. Format.number(result.coins) .. " 🪙", Color3.fromRGB(255, 214, 64))
+		local label = Notify.float("+" .. Format.number(result.coins) .. " 🪙", Color3.fromRGB(255, 214, 64))
+		-- ein paar Münzen fliegen zur Münzanzeige (mehr bei größeren Beträgen)
+		local target = Fx.targets.coins
+		if target then
+			local n = math.clamp(math.floor(math.log10(math.max(10, result.coins))), 2, 7)
+			Fx.fly("🪙", label, target, n)
+		end
 	end
 	Catapult.landed:Fire(result)
 end
@@ -636,6 +738,9 @@ function Catapult.release()
 	end
 	if cat then
 		swingArm(cat)
+		-- Funken in der Farbe der Flugspur (Standardspur: golden)
+		local c1 = trailColors(State.data.cosmetics.equipped.trail)
+		Catapult.launchFx(cat, true, if c1 == Color3.new(1, 1, 1) then nil else c1)
 	end
 	if type(result.nextWind) == "number" then
 		Catapult.wind = result.nextWind
@@ -762,6 +867,7 @@ function Catapult.onOtherThrow(payload: any)
 	local cat = Catapult.catapultOf(payload.userId)
 	if cat then
 		swingArm(cat)
+		Catapult.launchFx(cat, false)
 	end
 	Catapult.fly({
 		userId = payload.userId,

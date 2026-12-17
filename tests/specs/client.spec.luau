@@ -637,9 +637,31 @@ describe("Controller", function()
 		expect(Catapult.state).toBe("reload")
 		expect(Catapult.flights).toBe(1)
 		expect(Catapult.wind).toBe(-0.2)
-		step(1)
+		-- Abschuss: Staub und Funken am Katapult, kurzer Sichtfeld-Impuls
+		local function hasLight(m)
+			for _, d in ipairs(m:GetDescendants()) do
+				if d:IsA("PointLight") then
+					return true
+				end
+			end
+			return false
+		end
+		local launch = H.workspace.ThrowEffects:FindFirstChild("LaunchFx")
+		expect(launch ~= nil).toBeTruthy()
+		expect(#launch:GetChildren()).toBe(2)
+		local flying = H.workspace.ThrowEffects:FindFirstChild("FlyingEgg")
+		expect(hasLight(flying)).toBe(false)
+		local fov0 = H.camera.FieldOfView
+		step(0.2)
+		expect(H.camera.FieldOfView > fov0 + 3).toBeTruthy()
+		step(0.8)
+		expect(H.camera.FieldOfView).toBe(fov0)
 		expect(H.camera.CameraType).toBe(Enum.CameraType.Scriptable)
-		step(1.2)
+		-- Zweite Flughälfte: Das göttliche Ei kündigt sich mit Leuchten an
+		step(0.1)
+		expect(hasLight(flying)).toBe(true)
+		step(1.1)
+		expect(H.workspace.ThrowEffects:FindFirstChild("LaunchFx")).toBe(nil)
 		-- Gelandet: Das Ei schwimmt auf dem Wasser und brütet (das Tier ist noch nicht da)
 		expect(Catapult.flights).toBe(0)
 		local fxf = H.workspace.ThrowEffects
@@ -649,9 +671,24 @@ describe("Controller", function()
 		expect(fxf:FindFirstChild("HatchAnimal", true)).toBe(nil)
 		-- Göttlich: Lichtsäule und leuchtende Risse
 		expect(fxf:FindFirstChild("Beam", true) ~= nil).toBeTruthy()
+		-- Münzflug mitschneiden (die Bildschirmlage gibt es im Test nicht)
+		local Fx = require(Client.UI.Fx)
+		local realFly = Fx.fly
+		local flown = nil
+		Fx.fly = function(icon, from, target, n)
+			flown = { icon = icon, from = from, target = target, n = n }
+			return realFly(icon, from, target, n)
+		end
 		step(2.4)
 		-- Aufgeplatzt: Tier steht in der Schale, Namensschild mit NEU! und Wurfglück
 		expect(landed ~= nil).toBeTruthy()
+		-- Die Wurfmünzen fliegen vom „+120 🪙“-Schriftzug zur Münzanzeige
+		Fx.fly = realFly
+		expect(flown ~= nil).toBeTruthy()
+		expect(flown.icon).toBe("🪙")
+		expect(flown.from.Name).toBe("Float")
+		expect(flown.target).toBe(Fx.targets.coins)
+		expect(flown.n).toBe(2)
 		expect(hatchEgg.Parent).toBe(nil)
 		local animal = fxf:FindFirstChild("HatchAnimal", true)
 		expect(animal ~= nil).toBeTruthy()
@@ -688,7 +725,46 @@ describe("Controller", function()
 		expect(H.camera.CameraType).toBe(Enum.CameraType.Custom)
 		step(2)
 		expect(fxf:FindFirstChild("Hatch")).toBe(nil)
+		-- Alle Kamera-Impulse sind abgeklungen: Sichtfeld wieder wie vorher
+		expect(H.camera.FieldOfView).toBe(fov0)
 		Notify.closeAll()
+		expectNoErrors()
+	end)
+
+	it("Wurf-Effekte: fremde Abschüsse sparsamer, Wackeln je Seltenheit", function()
+		local cat = island:FindFirstChild("Catapult")
+		local fxf = H.workspace.ThrowEffects
+		Catapult.launchFx(cat, false)
+		local launch = fxf:FindFirstChild("LaunchFx")
+		expect(launch ~= nil).toBeTruthy()
+		-- nur Staub, keine Funken
+		expect(#launch:GetChildren()).toBe(1)
+		step(1.7)
+		expect(fxf:FindFirstChild("LaunchFx")).toBe(nil)
+		-- "Wenig Grafik": fremde Abschüsse ganz ohne Effekt, der eigene nur mit Staub
+		State.data.settings.lowGraphics = true
+		Catapult.launchFx(cat, false)
+		expect(fxf:FindFirstChild("LaunchFx")).toBe(nil)
+		Catapult.launchFx(cat, true)
+		expect(#fxf:FindFirstChild("LaunchFx"):GetChildren()).toBe(1)
+		State.data.settings.lowGraphics = false
+		step(1.7)
+		expect(fxf:FindFirstChild("LaunchFx")).toBe(nil)
+		-- Kamera wackelt erst ab Legendär, mit Obergrenze
+		expect(Catapult.shakeFor(1)).toBe(0)
+		expect(Catapult.shakeFor(4)).toBe(0)
+		expect(Catapult.shakeFor(5)).toBe(0.25)
+		expect(math.abs(Catapult.shakeFor(6) - 0.4) < 1e-9).toBeTruthy()
+		expect(Catapult.shakeFor(9)).toBe(0.75)
+		-- Überlappende Sichtfeld-Impulse kehren zum Ausgangswert zurück
+		local fov0 = H.camera.FieldOfView
+		Catapult.fovKick(7, 0.45)
+		step(0.2)
+		Catapult.fovKick(-6, 0.6)
+		step(0.1)
+		expect(H.camera.FieldOfView ~= fov0).toBeTruthy()
+		step(1)
+		expect(H.camera.FieldOfView).toBe(fov0)
 		expectNoErrors()
 	end)
 
