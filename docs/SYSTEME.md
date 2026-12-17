@@ -211,12 +211,15 @@ umgesetzt, über die Oberfläche bedienbar und durch Tests abgedeckt (siehe TEST
 
   | Abzeichen | Bedingung | Roblox-ID |
   |---|---|---|
+  | 👋 Willkommen! | erster Besuch im Spiel | 3883569925560102 |
   | 🥚 Erster Wurf | erster Wurf | 2961565962970951 |
   | 🌊 Kilometer-Wurf | ein Wurf ab 1 000 m | 2213548640041831 |
   | ⭐ Legendärer Fund | ein Tier ab Legendär gefunden | 44365946993544 |
   | 📖 Tier-Sammler | 25 verschiedene Arten entdeckt | 472834233615411 |
   | 🔄 Wiedergeburt | erster Rebirth | 3279066361930741 |
 
+  * „Willkommen!“ ist das umgebaute alte Abzeichen „Willkommen bei GAME ON“. Jeder bekommt es
+    gleich beim Beitritt, auch wer schon vorher gespielt hat.
   * Der Server prüft jede Sekunde, ob ein Spieler eine Bedingung neu erfüllt. Die Bedingungen
     stehen in `Logic/BadgeRules.luau` und werden nur aus dem Profil berechnet. Dann vergibt
     der Server das Abzeichen über den `BadgeService`.

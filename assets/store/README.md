@@ -7,7 +7,7 @@ Material für die Spielseite (Creator Hub bzw. Open Cloud).
 | `icon.png` | Spielsymbol | 512 × 512 |
 | `thumbnail.png` | Vorschaubild auf der Spielseite | 1920 × 1080 (16:9) |
 | `shop/<key>.png` | Symbole der 9 Gamepässe und 6 Entwicklerprodukte, Dateiname = `key` in `Config/Monetization.luau` | 512 × 512 |
-| `badges/<key>.png` | Symbole der 5 Abzeichen, Dateiname = `key` in `Config/Badges.luau` | 512 × 512 |
+| `badges/<key>.png` | Symbole der 6 Abzeichen, Dateiname = `key` in `Config/Badges.luau` | 512 × 512 |
 
 Spielsymbol und Vorschaubild wurden mit einem KI-Bildmodell (MiniMax image-01) erzeugt und
 danach nur zugeschnitten bzw. skaliert. Dasselbe gilt für die Abzeichen-Symbole: Sie wurden auf

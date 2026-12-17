@@ -50,6 +50,7 @@ end
 
 -- Wohin es für den nächsten Schritt geht (ohne Fenster: zurück zum Katapult)
 BadgesPanel.Goto = {
+	joined = { text = "🎯 Los geht's!", panel = nil }, -- erfüllt, sobald man da ist
 	throws = { text = "🎯 Jetzt werfen!", panel = nil },
 	distance = { text = "🏹 Zur Werkstatt", panel = "upgrades" },
 	rarity = { text = "🥚 Zu den Eiern", panel = "eggs" },

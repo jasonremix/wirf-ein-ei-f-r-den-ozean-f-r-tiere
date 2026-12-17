@@ -57,7 +57,9 @@ function BadgeRules.progress(badge: Badges.Badge, profile: any): (number, number
 	local rule = badge.rule
 	local stats = if type(profile.stats) == "table" then profile.stats else {}
 	local value = 0
-	if rule.kind == "throws" then
+	if rule.kind == "joined" then
+		value = 1 -- ein geladener Spielstand heißt: Der Spieler ist da
+	elseif rule.kind == "throws" then
 		value = num(stats.throws)
 	elseif rule.kind == "distance" then
 		value = num(stats.bestDistance)
@@ -113,7 +115,9 @@ function BadgeRules.progressText(badge: Badges.Badge, profile: any): string
 	local value, need = BadgeRules.progress(badge, profile)
 	local kind = badge.rule.kind
 	local shown = math.min(math.floor(value), need)
-	if kind == "distance" then
+	if kind == "joined" then
+		return "Beim ersten Besuch"
+	elseif kind == "distance" then
 		return Format.distance(math.min(value, need)) .. " / " .. Format.distance(need)
 	elseif kind == "rarity" then
 		if value >= need then

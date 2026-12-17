@@ -1140,16 +1140,19 @@ describe("Integration", function()
 			local ids = badgeIds(a)
 			local p = a:addPlayer({ userId = 5301, name = "Abzeichenjaegerin" })
 			world:advance(2)
-			-- frischer Spielstand: nichts erfüllt, nichts vergeben
-			expect(#world.badgeAwards).toBe(0)
-			expect(next(profileOf(a, p).badges)).toBe(nil)
+			-- frischer Spielstand: nur "Willkommen!" ist erfüllt und wird gleich beim Beitritt vergeben
+			expect(#world.badgeAwards).toBe(1)
+			expect(world.badges[5301][ids.welcome]).toBe(true)
+			expect(profileOf(a, p).badges.welcome).toBe(true)
+			expect(profileOf(a, p).badges.firstThrow).toBe(nil)
+			expect(a:lastPush(p, "Badge").key).toBe("welcome")
 
 			-- erster Wurf
 			grant(a, p, function(pr)
 				pr.stats.throws = 1
 			end)
 			world:advance(1.5)
-			expect(#world.badgeAwards).toBe(1)
+			expect(#world.badgeAwards).toBe(2)
 			expect(world.badges[5301][ids.firstThrow]).toBe(true)
 			expect(profileOf(a, p).badges.firstThrow).toBe(true)
 			expect(a:lastPush(p, "Badge").key).toBe("firstThrow")
@@ -1176,7 +1179,7 @@ describe("Integration", function()
 				end
 			end)
 			world:advance(1.5)
-			expect(#world.badgeAwards).toBe(4)
+			expect(#world.badgeAwards).toBe(5)
 			local pr = profileOf(a, p)
 			expect(pr.badges.kilometer).toBe(true)
 			expect(pr.badges.legendary).toBe(true)
@@ -1193,12 +1196,12 @@ describe("Integration", function()
 			end)
 			world:advance(2)
 			expect(profileOf(a, p).badges.rebirth).toBe(nil)
-			expect(#world.badgeAwards).toBe(4)
+			expect(#world.badgeAwards).toBe(5)
 			world.badgeDisabled[ids.rebirth] = nil
 			world:advance(7)
 			expect(profileOf(a, p).badges.rebirth).toBe(true)
-			expect(#world.badgeAwards).toBe(5)
-			expect(#a:pushes(p, "Badge")).toBe(5)
+			expect(#world.badgeAwards).toBe(6)
+			expect(#a:pushes(p, "Badge")).toBe(6)
 
 			-- alles vergeben: keine weiteren Anfragen an Roblox
 			local calls = world.badgeCalls
@@ -1212,10 +1215,11 @@ describe("Integration", function()
 			badgeIds(b)
 			local p2 = b:addPlayer({ userId = 5301, name = "Abzeichenjaegerin" })
 			world:advance(3)
+			expect(profileOf(b, p2).badges.welcome).toBe(true)
 			expect(profileOf(b, p2).badges.collector).toBe(true)
 			expect(profileOf(b, p2).badges.rebirth).toBe(true)
 			expect(world.badgeCalls).toBe(calls)
-			expect(#world.badgeAwards).toBe(5)
+			expect(#world.badgeAwards).toBe(6)
 			world:assertClean()
 		end)
 
@@ -1224,12 +1228,12 @@ describe("Integration", function()
 			function(world)
 				local a = world:startServer({ jobId = "A" })
 				local ids = badgeIds(a)
+				a:service("BadgeAwardService").RetryAfter = 4
 				-- Spieler hat "Erster Wurf" schon (z. B. aus einem älteren Spielstand)
 				world.badges[5302] = { [ids.firstThrow] = true }
 				world.badgesDown = true
 				local p = a:addPlayer({ userId = 5302, name = "Veteran" })
 				world:advance(1)
-				a:service("BadgeAwardService").RetryAfter = 4
 				grant(a, p, function(pr)
 					pr.stats.throws = 12
 					pr.rebirths = 2
@@ -1241,13 +1245,21 @@ describe("Integration", function()
 				world.badgesDown = false
 				world:advance(6)
 				local pr = profileOf(a, p)
+				expect(pr.badges.welcome).toBe(true)
 				expect(pr.badges.firstThrow).toBe(true)
 				expect(pr.badges.rebirth).toBe(true)
-				-- nur das neue Abzeichen wurde vergeben und gefeiert
-				expect(#world.badgeAwards).toBe(1)
-				expect(world.badgeAwards[1].badgeId).toBe(ids.rebirth)
-				expect(#a:pushes(p, "Badge")).toBe(1)
-				expect(a:lastPush(p, "Badge").key).toBe("rebirth")
+				-- nur die neuen Abzeichen wurden vergeben und gefeiert, "Erster Wurf" nur vermerkt
+				expect(#world.badgeAwards).toBe(2)
+				local awarded, celebrated = {}, {}
+				for _, award in ipairs(world.badgeAwards) do
+					awarded[award.badgeId] = true
+				end
+				for _, payload in ipairs(a:pushes(p, "Badge")) do
+					table.insert(celebrated, payload.key)
+				end
+				table.sort(celebrated)
+				expect(awarded[ids.welcome] and awarded[ids.rebirth]).toBe(true)
+				expect(table.concat(celebrated, ",")).toBe("rebirth,welcome")
 				-- Abzeichen ohne Roblox-ID werden nie vergeben
 				local Badges = a:require("Shared.Config.Badges")
 				Badges.ByKey.kilometer.id = 0
@@ -1256,9 +1268,9 @@ describe("Integration", function()
 				end)
 				world:advance(3)
 				expect(profileOf(a, p).badges.kilometer).toBe(nil)
-				expect(#world.badgeAwards).toBe(1)
+				expect(#world.badgeAwards).toBe(2)
 				-- die Störung wurde gemeldet, sonst ist alles sauber
-				expect(#world:problems()).toBe(2)
+				expect(#world:problems()).toBe(3)
 				world:assertClean({ "[Abzeichen] Besitz von" })
 			end
 		)

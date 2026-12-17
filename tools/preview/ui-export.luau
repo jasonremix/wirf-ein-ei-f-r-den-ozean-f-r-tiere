@@ -68,7 +68,7 @@ local function sampleProfile()
 		end
 	end
 	p.collection = { tropical = 1 }
-	p.badges = { firstThrow = true, kilometer = true }
+	p.badges = { welcome = true, firstThrow = true, kilometer = true }
 	p.catapults.levels = { [p.catapults.equipped] = { power = 14, reload = 8, luck = 9, coins = 6 } }
 	return p
 end

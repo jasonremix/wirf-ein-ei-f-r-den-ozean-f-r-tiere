@@ -181,14 +181,18 @@ describe("Konfiguration", function()
 
 	it("Abzeichen: eindeutig, gültige Bedingungen, Texte ohne Ziffern", function()
 		local Badges = require(Config.Badges)
-		expect(#Badges.List).toBe(5)
+		expect(#Badges.List).toBe(6)
+		-- das erste Abzeichen bekommt jeder sofort beim ersten Besuch
+		expect(Badges.List[1].key).toBe("welcome")
+		expect(Badges.List[1].rule.kind).toBe("joined")
 		local ids = {}
 		for _, b in ipairs(Badges.List) do
 			expect(Badges.ByKey[b.key]).toBe(b)
 			expect(string.match(b.key, "^%a+$") ~= nil).toBeTruthy()
 			expect(string.match(b.color, "^#%x%x%x%x%x%x$") ~= nil).toBeTruthy()
 			expect(b.rule.min > 0).toBeTruthy()
-			local kinds = { throws = true, distance = true, rarity = true, species = true, rebirths = true }
+			local kinds =
+				{ joined = true, throws = true, distance = true, rarity = true, species = true, rebirths = true }
 			expect(kinds[b.rule.kind]).toBe(true)
 			-- Roblox ersetzt Ziffern in Abzeichen-Texten gern durch "#"
 			expect(string.find(b.name .. b.description, "%d")).toBe(nil)

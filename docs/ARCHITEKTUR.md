@@ -150,7 +150,8 @@ gebaut.
 ### Abzeichen (`Services/BadgeAwardService.luau`)
 
 * Die Abzeichen stehen in `Config/Badges.luau`: Schlüssel, Roblox-ID, Bild-ID, Texte und eine
-  Bedingung (`throws`, `distance`, `rarity`, `species`, `rebirths` mit Mindestwert).
+  Bedingung (`joined`, `throws`, `distance`, `rarity`, `species`, `rebirths` mit Mindestwert).
+  `joined` ist mit jedem geladenen Spielstand erfüllt („Willkommen!“ beim Beitritt).
 * `Logic/BadgeRules.luau` berechnet Fortschritt und fällige Abzeichen rein aus dem Profil.
   Server und Abzeichen-Fenster nutzen dieselben Zahlen.
 * Der Service prüft nach dem Laden und danach jede Sekunde alle geladenen Spieler.

@@ -131,8 +131,10 @@ Die Kaufabwicklung (`MonetizationService`) ist idempotent:
 
 ### Abzeichen
 
-**Stand 17.12.2026:** Fünf Abzeichen sind im Spiel angelegt und aktiv: Erster Wurf,
-Kilometer-Wurf, Legendärer Fund, Tier-Sammler, Wiedergeburt. Ihre Symbole liegen in
+**Stand 17.12.2026:** Sechs Abzeichen sind im Spiel angelegt und aktiv: Willkommen!, Erster
+Wurf, Kilometer-Wurf, Legendärer Fund, Tier-Sammler, Wiedergeburt. „Willkommen!“ ist das alte
+Abzeichen „Willkommen bei GAME ON“ mit neuem Namen, neuer Beschreibung und neuem Symbol, die
+anderen fünf sind neu angelegt. Ihre Symbole liegen in
 `assets/store/badges/`, ihre IDs und Bild-IDs stehen in `src/shared/Config/Badges.luau`. Ein
 Konfigurationstest prüft, dass jede ID eingetragen ist und keine doppelt vorkommt. Vergeben
 werden sie nur im veröffentlichten Spiel. Lehnt Roblox ab (z. B. in Studio), steht eine Warnung
@@ -194,5 +196,5 @@ rojo build -o build/WirfEinEi.rbxlx  # Place-Datei bauen
 | Event | `Config/Events.luau` | Wochenrotation, Event-Ei und Marken |
 | Code | `src/server/Config/Codes.luau` | nur A–Z/0–9, 3–24 Zeichen; `rewards` = `gems`, `coinSeconds`/`minCoins`, `boosts`; optional `expires` (Unix-Zeit UTC) und `creator`. Danach neu veröffentlichen |
 | Wetter-Event | `Config/LiveEvents.luau` | Wirkung `coins`/`luck`/`power`, Dauer, Häufigkeit (`weight`, 0 = nur Admin), Optik `visual` (`rain`, `storm`, `rainbow`, `galaxy`, `gold`) |
-| Abzeichen | `Config/Badges.luau` + Symbol in `assets/store/badges/` | Bedingung `throws`/`distance`/`rarity`/`species`/`rebirths`; anlegen mit `tools/roblox/badges.py` (§4 Abzeichen) |
+| Abzeichen | `Config/Badges.luau` + Symbol in `assets/store/badges/` | Bedingung `joined` (beim Beitritt)/`throws`/`distance`/`rarity`/`species`/`rebirths`; anlegen mit `tools/roblox/badges.py` (§4 Abzeichen) |
 | Daten-Feld | `Logic/DataSchema.luau` → `default()` | bei Umbenennungen eine Migration `migrations[v]` ergänzen und `Version` erhöhen |

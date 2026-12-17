@@ -486,22 +486,30 @@ describe("Menüs", function()
 		for i = 1, 3 do
 			data.discovered[Animals.List[i].id] = true
 		end
-		data.badges = { firstThrow = true }
+		data.badges = { welcome = true, firstThrow = true }
 		Net.dispatch("DataFull", data)
 		Panels.open("badges")
 		Panels.flushNow()
 		local w = Panels.window("badges")
-		expect(w:FindFirstChild("Summary", true).Text).toBe("🏅 1 von 5 Abzeichen")
+		expect(w:FindFirstChild("Summary", true).Text).toBe("🏅 2 von 6 Abzeichen")
 		local rows = 0
 		for _, c in ipairs(w:FindFirstChild("List", true):GetChildren()) do
 			if string.sub(c.Name, 1, 6) == "Badge_" then
 				rows += 1
 			end
 		end
-		expect(rows).toBe(5)
+		expect(rows).toBe(6)
 		local function row(key)
 			return w:FindFirstChild("Badge_" .. key, true)
 		end
+		-- "Willkommen!" steht oben, mit dem Roblox-Symbol und abgehakt
+		expect(row("welcome").LayoutOrder).toBe(1)
+		expect(row("welcome"):FindFirstChild("Name").Text).toBe("Willkommen!")
+		local art = row("welcome"):FindFirstChild("Medal"):FindFirstChild("Art")
+		expect(art.ClassName).toBe("ImageLabel")
+		expect(art.Image).toBe("rbxassetid://120465386074577")
+		expect(art.ImageTransparency).toBe(0)
+		expect(row("welcome"):FindFirstChild("Done").Visible).toBe(true)
 		-- erhalten: abgehakt statt Balken
 		expect(row("firstThrow"):FindFirstChild("Done").Visible).toBe(true)
 		expect(row("firstThrow"):FindFirstChild("Bar").Visible).toBe(false)
@@ -534,10 +542,10 @@ describe("Menüs", function()
 		local before = #toasts:GetDescendants()
 		Net.dispatch("Badge", { key = "rebirth" })
 		Notify.announce = realAnnounce
-		Net.dispatch("Data", { badges = { firstThrow = true, rebirth = true } })
+		Net.dispatch("Data", { badges = { welcome = true, firstThrow = true, rebirth = true } })
 		Panels.flushNow()
 		expect(row("rebirth"):FindFirstChild("Done").Visible).toBe(true)
-		expect(w:FindFirstChild("Summary", true).Text).toBe("🏅 2 von 5 Abzeichen")
+		expect(w:FindFirstChild("Summary", true).Text).toBe("🏅 3 von 6 Abzeichen")
 		expect(announced.text).toBe("🏅 Abzeichen erhalten: Wiedergeburt!")
 		expect(announced.color).toBe("#C04BE0")
 		expect(#toasts:GetDescendants() > before + 20).toBeTruthy() -- Konfetti

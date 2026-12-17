@@ -9,10 +9,11 @@
 -- Name und Beschreibung stehen genau so auf Roblox. Zahlen sind ausgeschrieben, weil der
 -- Roblox-Textfilter Ziffern in Beschreibungen gern durch "#" ersetzt.
 
-export type RuleKind = "throws" | "distance" | "rarity" | "species" | "rebirths"
+export type RuleKind = "joined" | "throws" | "distance" | "rarity" | "species" | "rebirths"
 export type Rule = {
 	kind: RuleKind,
-	-- Mindestwert: Würfe, Meter, Seltenheitsstufe (Rarities.order), Tierarten oder Rebirths
+	-- Mindestwert: Würfe, Meter, Seltenheitsstufe (Rarities.order), Tierarten oder Rebirths;
+	-- "joined" ist mit jedem geladenen Spielstand erfüllt (min = 1)
 	min: number,
 }
 export type Badge = {
@@ -27,6 +28,17 @@ export type Badge = {
 }
 
 local list: { Badge } = {
+	-- früher "Willkommen bei GAME ON" (altes Abzeichen dieses Spiels, umgebaut)
+	{
+		key = "welcome",
+		id = 3883569925560102,
+		image = 120465386074577,
+		icon = "👋",
+		color = "#FF7A59",
+		name = "Willkommen!",
+		description = "Besuche das Spiel zum ersten Mal. Schön, dass du da bist!",
+		rule = { kind = "joined", min = 1 },
+	},
 	{
 		key = "firstThrow",
 		id = 2961565962970951,

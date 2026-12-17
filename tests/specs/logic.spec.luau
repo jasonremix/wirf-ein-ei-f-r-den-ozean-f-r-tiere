@@ -474,6 +474,12 @@ describe("Abzeichen-Regeln", function()
 
 	it("liest Fortschritt aus dem Profil und meldet fällige Abzeichen", function()
 		local p = DataSchema.default()
+		-- "Willkommen!" ist mit jedem geladenen Spielstand fällig, alles andere noch nicht
+		expect(keys(BadgeRules.due(p))).toBe("welcome")
+		expect(BadgeRules.met(B.welcome, p)).toBe(true)
+		expect(BadgeRules.fraction(B.welcome, p)).toBe(1)
+		expect(BadgeRules.progressText(B.welcome, p)).toBe("Beim ersten Besuch")
+		p.badges.welcome = true
 		expect(keys(BadgeRules.due(p))).toBe("")
 		expect(BadgeRules.progressText(B.firstThrow, p)).toBe("0 / 1 Wurf")
 		expect(BadgeRules.progressText(B.kilometer, p)).toBe("0,0 m / 1,00 km")
@@ -523,11 +529,13 @@ describe("Abzeichen-Regeln", function()
 
 		local broken = { stats = "kaputt", discovered = 7, rebirths = 0 / 0, badges = "x" }
 		for _, b in ipairs(Badges.List) do
-			expect(BadgeRules.met(b, broken)).toBe(false)
-			expect(BadgeRules.fraction(b, broken)).toBe(0)
+			-- nur "Willkommen!" gilt trotzdem: Der Spieler ist ja da
+			local joined = b.rule.kind == "joined"
+			expect(BadgeRules.met(b, broken)).toBe(joined)
+			expect(BadgeRules.fraction(b, broken)).toBe(if joined then 1 else 0)
 			expect(type(BadgeRules.progressText(b, broken))).toBe("string")
 		end
-		expect(#BadgeRules.due(broken)).toBe(0)
+		expect(keys(BadgeRules.due(broken))).toBe("welcome")
 		expect(BadgeRules.owned(broken, "firstThrow")).toBe(false)
 	end)
 end)

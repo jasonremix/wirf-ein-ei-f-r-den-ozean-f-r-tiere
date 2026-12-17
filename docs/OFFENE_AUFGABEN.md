@@ -13,7 +13,7 @@ ist, was nur im echten Roblox geprüft werden kann und welche Grenzen bewusst ge
 | 3 | ~~Max. Spieler setzen~~ **erledigt 16.12.2026**: Servergröße 200 = `GameConfig.MaxPlots` (Version 63) | – | – |
 | 4 | Spieltest in Studio und auf echten Geräten (siehe §2) | Studio, Handy, Tablet, Konsole | Die Tests laufen ohne die Roblox-Engine (siehe TESTPROTOKOLL.md, „Was die Tests nicht abdecken“). |
 | 5 | ~~Abzeichen anlegen~~ **erledigt 17.12.2026**: 5 Abzeichen mit Symbolen per Open Cloud angelegt (im Gratis-Kontingent), IDs eingetragen, Vergabe live seit Version 64 | `src/shared/Config/Badges.luau`, SETUP.md §4 | – |
-| 6 | **Entscheidung offen:** Das alte Abzeichen „Willkommen bei GAME ON“ stammt aus einem früheren Spiel im selben Universum. Es ist noch aktiv, wird von diesem Spiel aber nie vergeben. Entweder zu „Willkommen!“ umbauen (neuer Name und Symbol, Vergabe beim ersten Beitritt) oder deaktivieren | Creator Dashboard → Erfahrung → Engagement → Abzeichen | Es steht auf der Spielseite und ist für Spieler unerreichbar. |
+| 6 | ~~Altes Abzeichen „Willkommen bei GAME ON“ klären~~ **erledigt 17.12.2026**: zu „Willkommen!“ umgebaut (neuer Name, Beschreibung und Symbol per Open Cloud), wird beim Beitritt vergeben (Version 65) | `src/shared/Config/Badges.luau` | – |
 
 ## 2. Im echten Roblox prüfen
 
@@ -47,8 +47,8 @@ müssen einmal von Hand geprüft werden:
 * **Käufe:** Je einen Gamepass und ein Produkt mit echten IDs in Studio testen (Testkäufe sind
   kostenlos). Im Live-Spiel mit einem zweiten Konto testen, denn das Ersteller-Konto besitzt alle
   Gamepässe automatisch.
-* **Abzeichen:** Mit einem zweiten Konto einmal werfen. „Erster Wurf“ sollte nach wenigen
-  Sekunden erscheinen, als Roblox-Meldung und als Ansage im Spiel. Im Abzeichen-Fenster prüfen,
+* **Abzeichen:** Mit einem zweiten Konto beitreten und einmal werfen. „Willkommen!“ und dann
+  „Erster Wurf“ sollten nach wenigen Sekunden erscheinen, als Roblox-Meldung und als Ansage im Spiel. Im Abzeichen-Fenster prüfen,
   ob die Symbole laden und die Knöpfe zum richtigen Menü führen. Die Testumgebung bildet den
   BadgeService nach, nicht den echten Dienst.
 * **Effekte auf schwachen Handys:** Konfetti, Abschuss-Staub, Sichtfeld-Impuls und leuchtende
