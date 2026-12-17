@@ -132,7 +132,8 @@ umgesetzt, über die Oberfläche bedienbar und durch Tests abgedeckt (siehe TEST
 
 ## 6. Mehrspieler
 
-* **Öffentliche Server** mit 8 privaten Inselplätzen, Besuche, Freundesrechte.
+* **Öffentliche Server** mit bis zu 200 Spielern, jeder mit eigener Insel; Besuche,
+  Freundesrechte.
 * **Handel** (`TradeService`, `TradeLogic`):
   1. Anfrage, dann Annahme.
   2. Beide stellen ein Angebot zusammen: bis 9 Tiere und Gems.
@@ -196,6 +197,53 @@ umgesetzt, über die Oberfläche bedienbar und durch Tests abgedeckt (siehe TEST
     Partikel.
   * **Ansagen bei viel Glück:** Ab Glück ×10 werden nur noch geheime Tiere allen angesagt,
     damit die Ansagen nicht überlaufen.
+* **Tierlexikon** (Menü 📖, `Logic/Collection.luau`):
+  * Alle Arten je Welt und die Event-Tiere. Gefundene erscheinen in Farbe, unbekannte als
+    Schattenriss mit ihrer Seltenheit als Hinweis.
+  * Sammelstufen pro Welt bei 25 / 50 / 75 / 100 % der Arten: 10 / 20 / 40 / 100 Gems in der
+    ersten Welt, jede weitere Welt gibt 50 % mehr. Eine komplette Welt gibt dauerhaft +5 %
+    Münzen.
+  * Abholen prüft der Server (`PetActions.claimCollection`). Der Stand wird gespeichert und
+    bleibt über Rebirths erhalten.
+  * Abholbare Stufen zeigt ein Hinweis an Menü und Reiter, außerdem der Ziel-Tracker. Die
+    Enthüllungskarte meldet „Neu im Lexikon x/y“.
+* **Roblox-Abzeichen** (Menü 🏅, `Config/Badges.luau`, `BadgeAwardService`):
+
+  | Abzeichen | Bedingung | Roblox-ID |
+  |---|---|---|
+  | 🥚 Erster Wurf | erster Wurf | 2961565962970951 |
+  | 🌊 Kilometer-Wurf | ein Wurf ab 1 000 m | 2213548640041831 |
+  | ⭐ Legendärer Fund | ein Tier ab Legendär gefunden | 44365946993544 |
+  | 📖 Tier-Sammler | 25 verschiedene Arten entdeckt | 472834233615411 |
+  | 🔄 Wiedergeburt | erster Rebirth | 3279066361930741 |
+
+  * Der Server prüft jede Sekunde, ob ein Spieler eine Bedingung neu erfüllt. Die Bedingungen
+    stehen in `Logic/BadgeRules.luau` und werden nur aus dem Profil berechnet. Dann vergibt
+    der Server das Abzeichen über den `BadgeService`.
+  * Vergebene Abzeichen stehen in `profile.badges` und werden nie doppelt angefragt, auch nach
+    einem Serverwechsel nicht.
+  * Besitzt der Spieler ein Abzeichen schon auf Roblox, wird es nur vermerkt. Ist ein
+    Abzeichen deaktiviert oder Roblox gestört, versucht der Server es nach einer Minute erneut.
+  * Das Fenster zeigt für jedes Abzeichen den Fortschritt und einen Knopf zum nächsten
+    Schritt, zum Beispiel „🏹 Zur Werkstatt“. Erhaltene Abzeichen sind abgehakt.
+  * Beim Erhalt erscheint eine Ansage mit Konfetti und Klang.
+* **Ausbaustufen am Katapult:** Die Summe aller Upgrades des aktiven Katapults ergibt die
+  Stufen Bronze (10), Silber (30), Gold (60) und Diamant (100).
+  * Am Modell sind sie sichtbar als Fahnen, leuchtende Edelsteine und Funkel-Aura, dazu auf
+    dem Schild und in der Werkstatt-Vorschau.
+  * Die Werkstatt zeigt je Upgrade den Vorher-Nachher-Wert, zum Beispiel
+    „+24 % ➜ +30 % Abwurf“. Die Werte kommen aus derselben Rechnung wie die Wurfphysik.
+  * Jeder Kauf zeigt Funken, einen Hüpfer und einen Lichtring am Katapult. Eine neue
+    Ausbaustufe wird angesagt.
+* **Effekte** (`UI/Fx.luau`, `Controllers/Catapult`):
+  * Konfetti, Funkenkranz und Hüpfer. Münzen und Gems fliegen zur Anzeige, die Zähler zählen
+    hoch.
+  * Beim Abschuss gibt es eine Staubwolke und beim eigenen Wurf Funken in der Farbe der
+    Flugspur.
+  * Seltene eigene Eier ab Legendär leuchten in der zweiten Flughälfte.
+  * Die Kamera macht einen kurzen Sichtfeld-Impuls beim Abschuss und bei sehr seltenen Funden.
+    Ab Legendär wackelt sie beim Aufplatzen.
+  * „Wenig Grafik“ und fremde Würfe sparen Partikel. Alle Effekte räumen sich selbst auf.
 * **Kosmetik:** 29 Gegenstände in 4 Slots: Titel, Flugspur, Ei-Skin, Katapult-Skin.
   Freischaltung über Erfolge (Level, Würfe, Weite, Schlüpfe, Rebirths, Handel), Gems,
   Events oder VIP.
@@ -213,10 +261,14 @@ umgesetzt, über die Oberfläche bedienbar und durch Tests abgedeckt (siehe TEST
     Nachladen), nächstes Ziel.
   * Knöpfe: Einsammeln, Teleports (Zuhause, Katapult, Hub), Bauen, Event-Anzeige,
     Handelsanfragen.
-* **13 Menüs:**
+  * Die sieben wichtigsten Menüs sind große Knöpfe im 2er-Raster. Die übrigen stehen in einer
+    ausklappbaren Zusatzleiste. Hinweise auf Abholbares sind auch eingeklappt sichtbar.
+* **17 Menüs** (16 für alle, dazu Admin nur für den Ersteller):
   * Eier-Shop mit Chancen
   * Tiere: Inventar, Evolution, Stationen
-  * Werkstatt: Katapulte und Upgrades
+  * Tierlexikon mit Sammelstufen
+  * Abzeichen mit Fortschritt
+  * Werkstatt: Katapulte, Upgrades mit Vorher-Nachher und Ausbaustufen
   * Insel: Bauen, Gebäude, Dekorationen, Besucher, Rechte
   * Weltkarte
   * Shop: Gamepässe, Produkte, Tränke
@@ -228,6 +280,8 @@ umgesetzt, über die Oberfläche bedienbar und durch Tests abgedeckt (siehe TEST
   * Bestenlisten
   * Einstellungen: Musik und Effekte mit Lautstärke, Grafik, Flugbahn, Kamera, Hinweise,
     andere Haustiere, Auto-Wurf
+  * Codes
+  * Admin: weltweite Events starten und beenden
 * **Geräte:** PC, Smartphone und Tablet (Touch-Knöpfe, skalierende Layouts, Safe-Area),
   Konsole (Gamepad-Belegung, Auswahl-Navigation, große Schaltflächen).
 * Toasts, Bestätigungsdialoge, Enthüllungen seltener Tiere, Fortschrittsziele.

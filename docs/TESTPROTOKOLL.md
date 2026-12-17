@@ -1,8 +1,7 @@
 # Testprotokoll
 
-Stand: 16.12.2026. Letzter vollständiger Lauf: **8 Spec-Dateien, 179 bestanden, 0
-fehlgeschlagen** (ca. 55 s). selene: 0 Fehler, 0 Warnungen. StyLua: sauber. Rojo-Build:
-erfolgreich.
+Stand: 17.12.2026. Letzter vollständiger Lauf: **8 Spec-Dateien, 203 bestanden, 0
+fehlgeschlagen**. selene: 0 Fehler, 0 Warnungen. StyLua: sauber. Rojo-Build: erfolgreich.
 
 ## Ausführen
 
@@ -10,7 +9,7 @@ erfolgreich.
 lune run tests/run.luau              # alles
 lune run tests/run.luau integration  # nur Dateien, deren Name den Filter enthält
 selene src
-stylua --check src tests
+stylua --check src tests tools
 rojo build -o build/WirfEinEi.rbxlx
 ```
 
@@ -20,14 +19,14 @@ Der Testläufer endet mit Exit-Code 1, wenn ein Test fehlschlägt.
 
 | Datei | Tests | Ebene | Inhalt |
 |---|---:|---|---|
-| `logic.spec.luau` | 39 | Einheit | Ballistik, Formeln, Formatierung (auch Glücks-Multiplikatoren), Zufall, Raster, Layout, Datenschema und Migration, Wertebereiche, Wetter-Zeitplan (gleichverteilt, nie überlappend, Häufigkeit) und Wetter-Faktoren |
-| `config.spec.luau` | 17 | Einheit | Konsistenz der Konfiguration: Schlüpf-Spannung wächst mit der Seltenheit, 7+ Seltenheiten, 6 Welten in Reihenfolge, gültige Tiere, jedes Welt-Tier aus einem Ei erhältlich, Ei-Chancen ergeben je 100 %, Event-Verweise, Kosten steigen, 7 Tagesbelohnungen, alle Gamepass- und Produkt-IDs eingetragen und eindeutig, Wetter-Events gültig, Codes gültig und nicht im Client-Hinweis verraten |
-| `domain.spec.luau` | 54 | Domäne | Wurf, Schlüpfen (erste Begegnung einer Art als „neu“, auch bei Auto-Löschen, Tausch und alten Spielständen), Tiere, Insel, Wirtschaft, Handel und Codes (Eingabe, einmalig, abgelaufen, Münzwert ohne Wetter) als reine Funktionen auf Profilen |
+| `logic.spec.luau` | 46 | Einheit | Ballistik, Formeln, Formatierung (auch Glücks-Multiplikatoren und Umlaute), Zufall, Raster, Layout (200 Plätze pro Welt, Weite ab der Küste), Datenschema und Migration, Wertebereiche, Wetter-Zeitplan (gleichverteilt, nie überlappend, Häufigkeit) und Wetter-Faktoren, Upgrade-Anzeige gleich Verrechnung, Ausbaustufen, Abzeichen-Regeln (Fortschritt, fällige Abzeichen, kaputte Daten) |
+| `config.spec.luau` | 18 | Einheit | Konsistenz der Konfiguration: Schlüpf-Spannung wächst mit der Seltenheit, 7+ Seltenheiten, 6 Welten in Reihenfolge, gültige Tiere, jedes Welt-Tier aus einem Ei erhältlich, Ei-Chancen ergeben je 100 %, Event-Verweise, Kosten steigen, 7 Tagesbelohnungen, alle Gamepass- und Produkt-IDs eingetragen und eindeutig, Wetter-Events gültig, Codes gültig und nicht im Client-Hinweis verraten, Abzeichen (IDs und Bilder eingetragen und eindeutig, gültige Bedingungen, Texte ohne Ziffern) |
+| `domain.spec.luau` | 57 | Domäne | Wurf, Schlüpfen (erste Begegnung einer Art als „neu“, auch bei Auto-Löschen, Tausch und alten Spielständen), Tiere, Insel, Wirtschaft, Handel, Codes (Eingabe, einmalig, abgelaufen, Münzwert ohne Wetter) und Tierlexikon (Stufen genau einmal, Gems je Welt, Münzbonus, kaputte Daten) als reine Funktionen auf Profilen |
 | `balance.spec.luau` | 2 | Balancing | Jede Weltschwelle ist mit dem besten Katapult der Vorwelt erreichbar; ein neues Katapult ist nicht übermäßig stärker als das alte mit halben Upgrades |
 | `zz_progression.spec.luau` | 1 | Balancing | Simulierter Spieler über 160 h: Welten in Reihenfolge, Galaxie zwischen 10 h und 60 h |
-| `visual.spec.luau` | 10 | Modelle | Alle Tiere in allen Entwicklungsstufen, Eier mit Skins, Katapulte, Gebäude, Dekorationen, Requisiten und die sechs Welten werden gebaut; Insel synchronisiert Änderungen inkrementell |
-| `client.spec.luau` | 24 | Client | Client-Kern, Oberfläche, alle Menüs und Controller headless; jeder Knopf wird bedient; Ei schlüpft am Landepunkt (Risse, Lichtsäule, Tier in der Schale, Namensschild mit NEU! und Glück), große Enthüllung mit Tippen zum Überspringen, Glücks-Anzeige beim Aufladen, jede Welt mit eigener Brut-Animation, Wegweiser-Pfeile nur für Einsteiger; VIP-Chat-Tag; Codes-Fenster, Wetter-Anzeige und -Partikel, Admin-Knopf nur für Admins |
-| `integration.spec.luau` | 32 | Integration | Echter Server und echter Client in einer simulierten Roblox-Welt (siehe unten) |
+| `visual.spec.luau` | 14 | Modelle | Alle Tiere in allen Entwicklungsstufen (mit Gesicht, Bewegungsart, Flügelschlag, Blinzeln, Seltenheits-Effekten), Eier mit Skins, Katapulte mit Ausbaustufen, Gebäude, Dekorationen, Requisiten und die sechs Welten werden gebaut; Insel synchronisiert Änderungen inkrementell |
+| `client.spec.luau` | 29 | Client | Client-Kern, Oberfläche, alle Menüs und Controller headless; jeder Knopf wird bedient; Ei schlüpft am Landepunkt (Risse, Lichtsäule, Tier in der Schale, Namensschild mit NEU! und Glück), große Enthüllung mit Tippen zum Überspringen, Glücks-Anzeige beim Aufladen, jede Welt mit eigener Brut-Animation, Wegweiser-Pfeile nur für Einsteiger; VIP-Chat-Tag; Codes-Fenster, Wetter-Anzeige und -Partikel, Admin-Knopf nur für Admins; Tierlexikon (Schattenrisse, Abholen), Abzeichen-Fenster (Fortschritt, Feier beim Erhalt), Werkstatt mit Vorher-Nachher und Kauf-Effekten, Wurf-Effekte (Staub, Sichtfeld-Impuls, leuchtende seltene Eier, fliegende Münzen, Aufräumen), Begleiter-Kontingent bei vielen Spielern |
+| `integration.spec.luau` | 36 | Integration | Echter Server und echter Client in einer simulierten Roblox-Welt (siehe unten) |
 
 Die Lune-Roblox-Bibliothek prüft dabei Klassen, Eigenschaftsnamen und Enums gegen die echte
 Reflexionsdatenbank. Tippfehler in Eigenschaften fallen also auf.
@@ -58,10 +57,12 @@ Reflexionsdatenbank. Tippfehler in Eigenschaften fallen also auf.
 | Speichern und Sitzungen | Verlassen → Speichern → neuer Server lädt denselben Stand · Sitzungssperre ohne Datenverlust · schneller Serverwechsel · Migration von Version 1 · Serverabsturz mit verwaister Sperre · DataStore-Fehler mit Wiederholungen · temporärer Speicher ohne DataStore-Zugriff · BindToClose speichert alle · Offline-Einnahmen und tägliche Belohnung über die Zeit |
 | Käufe | Entwicklerprodukt wird pro Kauf genau einmal gutgeschrieben · Gamepass wirkt sofort und nach Neubeitritt |
 | Sicherheit | ungültige Argumente, unbekannte Aktionen, Ratenbegrenzung · Anfrage-Flut führt zum Kick · Geschwindigkeits-Hack wird zurückgesetzt |
-| Mehrspieler | Würfe anderer Spieler und Rettung aus dem Wasser kommen beim Client an |
+| Mehrspieler | Würfe anderer Spieler und Rettung aus dem Wasser kommen beim Client an · Würfe gehen nur an Spieler in Sichtweite |
+| Tierlexikon | Stufe abholen, nur einmal, gespeichert über einen Serverwechsel |
+| Abzeichen | Bei erfüllter Bedingung auf Roblox vergeben, im Profil gemerkt, nie doppelt angefragt (auch nicht nach Serverwechsel); deaktiviertes Abzeichen wird später nachgeholt · schon auf Roblox besessen wird nur vermerkt (ohne Feier), eine Roblox-Störung wird nach einer Minute nachgeholt, Abzeichen ohne ID werden nie angefragt |
 | Bestenlisten | Rekordwürfe landen in der globalen Bestenliste |
 | Codes und weltweite Events | Code einlösen: Belohnung, nur einmal, sofort gespeichert, gilt nach Serverwechsel weiter, Raten wird gebremst · Admin-Event: nur der Besitzer darf, erreicht andere Server per MessagingService, später gestartete Server über den MemoryStore, Münzen ×3 wirken, Beenden und Ablauf · ohne MessagingService gleicht der MemoryStore nach spätestens 30 s ab · automatisches Wetter startet auf allen Servern gleichzeitig, mit Ansage und Ende · Codes-Fenster gegen den echten Server |
-| Oberfläche | alle Menüs (auch Codes und Admin, Spieler ist Besitzer) öffnen und jeden Knopf bedienen (228 Klicks, rund 37 Aktionsarten): keine ungültige Anfrage, kein Serverfehler, keine Sicherheitsmeldung, danach erfolgreiches Speichern |
+| Oberfläche | alle 17 Menüs (auch Lexikon, Abzeichen, Codes und Admin, Spieler ist Besitzer) öffnen und jeden Knopf bedienen (331 Klicks): keine ungültige Anfrage, kein Serverfehler, keine Sicherheitsmeldung, danach erfolgreiches Speichern |
 
 ## In Phase 6 gefundene und behobene Fehler
 

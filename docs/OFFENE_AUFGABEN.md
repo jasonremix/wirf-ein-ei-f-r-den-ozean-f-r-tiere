@@ -1,6 +1,6 @@
 # Offene Aufgaben
 
-Stand: 16.12.2026. Alle Systeme aus dem Briefing sind umgesetzt und getestet (siehe
+Stand: 17.12.2026. Alle Systeme aus dem Briefing sind umgesetzt und getestet (siehe
 SYSTEME.md und TESTPROTOKOLL.md). Diese Liste enthält, was außerhalb des Codes noch zu tun
 ist, was nur im echten Roblox geprüft werden kann und welche Grenzen bewusst gesetzt sind.
 
@@ -12,6 +12,8 @@ ist, was nur im echten Roblox geprüft werden kann und welche Grenzen bewusst ge
 | 2 | Für Tests **in Studio**: Studio-Zugriff auf API-Dienste aktivieren (Game Settings → Security). Auf den Live-Servern ist der DataStore immer verfügbar | Roblox Studio | Nur in Studio: Ohne Zugriff speichert das Spiel temporär und zeigt „Testmodus: Spielstände werden nicht gespeichert“. |
 | 3 | ~~Max. Spieler setzen~~ **erledigt 16.12.2026**: Servergröße 200 = `GameConfig.MaxPlots` (Version 63) | – | – |
 | 4 | Spieltest in Studio und auf echten Geräten (siehe §2) | Studio, Handy, Tablet, Konsole | Die Tests laufen ohne die Roblox-Engine (siehe TESTPROTOKOLL.md, „Was die Tests nicht abdecken“). |
+| 5 | ~~Abzeichen anlegen~~ **erledigt 17.12.2026**: 5 Abzeichen mit Symbolen per Open Cloud angelegt (im Gratis-Kontingent), IDs eingetragen | `src/shared/Config/Badges.luau`, SETUP.md §4 | – |
+| 6 | **Entscheidung offen:** Das alte Abzeichen „Willkommen bei GAME ON“ stammt aus einem früheren Spiel im selben Universum. Es ist noch aktiv, wird von diesem Spiel aber nie vergeben. Entweder zu „Willkommen!“ umbauen (neuer Name und Symbol, Vergabe beim ersten Beitritt) oder deaktivieren | Creator Dashboard → Erfahrung → Engagement → Abzeichen | Es steht auf der Spielseite und ist für Spieler unerreichbar. |
 
 ## 2. Im echten Roblox prüfen
 
@@ -45,6 +47,12 @@ müssen einmal von Hand geprüft werden:
 * **Käufe:** Je einen Gamepass und ein Produkt mit echten IDs in Studio testen (Testkäufe sind
   kostenlos). Im Live-Spiel mit einem zweiten Konto testen, denn das Ersteller-Konto besitzt alle
   Gamepässe automatisch.
+* **Abzeichen:** Mit einem zweiten Konto einmal werfen. „Erster Wurf“ sollte nach wenigen
+  Sekunden erscheinen, als Roblox-Meldung und als Ansage im Spiel. Im Abzeichen-Fenster prüfen,
+  ob die Symbole laden und die Knöpfe zum richtigen Menü führen. Die Testumgebung bildet den
+  BadgeService nach, nicht den echten Dienst.
+* **Effekte auf schwachen Handys:** Konfetti, Abschuss-Staub, Sichtfeld-Impuls und leuchtende
+  seltene Eier einmal mit und ohne „Wenig Grafik“ ansehen.
 * **Admin-Events über mehrere Server:** Einmal ein Admin-Event starten, während ein zweites Konto
   auf einem anderen Server ist. Es sollte dort innerhalb weniger Sekunden erscheinen, spätestens
   nach 30 s. Die Testumgebung bildet MessagingService und MemoryStore nach, nicht die echten

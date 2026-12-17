@@ -129,6 +129,40 @@ Die Kaufabwicklung (`MonetizationService`) ist idempotent:
 * **Automatisches Wetter anpassen:** `LiveEvents.Schedule.Chance` (Häufigkeit), `weight` je
   Event (Anteil), `duration` (Dauer). Ein Test zeigt die resultierende Häufigkeit pro Tag.
 
+### Abzeichen
+
+**Stand 17.12.2026:** Fünf Abzeichen sind im Spiel angelegt und aktiv: Erster Wurf,
+Kilometer-Wurf, Legendärer Fund, Tier-Sammler, Wiedergeburt. Ihre Symbole liegen in
+`assets/store/badges/`, ihre IDs und Bild-IDs stehen in `src/shared/Config/Badges.luau`. Ein
+Konfigurationstest prüft, dass jede ID eingetragen ist und keine doppelt vorkommt. Vergeben
+werden sie nur im veröffentlichten Spiel. Lehnt Roblox ab (z. B. in Studio), steht eine Warnung
+im Output und der Server versucht es nach einer Minute erneut.
+
+So kommt ein neues Abzeichen dazu:
+
+1. In `Config/Badges.luau` einen Eintrag mit `id = 0, image = 0` und einer Bedingung (`rule`)
+   anlegen.
+   * Name höchstens 50 Zeichen.
+   * Name und Beschreibung ohne Ziffern, denn Roblox ersetzt sie oft durch „#“. Ein Test prüft
+     beides.
+2. Das Symbol als PNG mit 512 × 512 Pixeln unter `assets/store/badges/<key>.png` ablegen. Roblox
+   schneidet es kreisrund zu, das Wichtige gehört also in die Mitte.
+3. `python3 tools/roblox/badges.py --dry` zeigt, was passieren würde. Ohne `--dry` legt das
+   Skript die Abzeichen an und trägt `id` und `image` ein. Es ist sicher mehrfach ausführbar:
+   Gleichnamige Abzeichen des Spiels werden wiederverwendet.
+   * **Kosten:** Pro Spiel und Tag (UTC) sind 5 Abzeichen kostenlos, jedes weitere kostet
+     100 Robux. Das Skript legt höchstens 5 auf einmal an und sendet `expectedCost=0`. Ist das
+     Kontingent aufgebraucht, lehnt Roblox deshalb ab, statt Robux abzubuchen.
+   * **Schlüssel:** ein Open-Cloud-API-Schlüssel für dieses Spiel mit der Berechtigung
+     `legacy-universe.badge:manage-and-spend-robux`, in der Umgebungsvariablen
+     `ROBLOX_API_KEY`. Name und Beschreibung ändern braucht `legacy-universe.badge:write`, ein
+     neues Symbol `legacy-badge:manage`.
+   * Alternativ im **Creator Dashboard → Erfahrung → Engagement → Abzeichen** anlegen und
+     ID und Bild-ID von Hand eintragen.
+4. Für eine neue Art von Bedingung `BadgeRules.progress` und den Typ `RuleKind` ergänzen. Im
+   Fenster ordnet `BadgesPanel.Goto` dann einen Knopf zum passenden Menü zu.
+5. Das Spiel neu veröffentlichen.
+
 ## 5. Musik und Klänge (optional)
 
 * Effekte nutzen eingebaute Roblox-Klänge (`rbxasset://sounds/...`). Eigene Klänge lassen
@@ -160,4 +194,5 @@ rojo build -o build/WirfEinEi.rbxlx  # Place-Datei bauen
 | Event | `Config/Events.luau` | Wochenrotation, Event-Ei und Marken |
 | Code | `src/server/Config/Codes.luau` | nur A–Z/0–9, 3–24 Zeichen; `rewards` = `gems`, `coinSeconds`/`minCoins`, `boosts`; optional `expires` (Unix-Zeit UTC) und `creator`. Danach neu veröffentlichen |
 | Wetter-Event | `Config/LiveEvents.luau` | Wirkung `coins`/`luck`/`power`, Dauer, Häufigkeit (`weight`, 0 = nur Admin), Optik `visual` (`rain`, `storm`, `rainbow`, `galaxy`, `gold`) |
+| Abzeichen | `Config/Badges.luau` + Symbol in `assets/store/badges/` | Bedingung `throws`/`distance`/`rarity`/`species`/`rebirths`; anlegen mit `tools/roblox/badges.py` (§4 Abzeichen) |
 | Daten-Feld | `Logic/DataSchema.luau` → `default()` | bei Umbenennungen eine Migration `migrations[v]` ergänzen und `Version` erhöhen |

@@ -193,11 +193,11 @@ describe("Konfiguration", function()
 			-- Roblox ersetzt Ziffern in Abzeichen-Texten gern durch "#"
 			expect(string.find(b.name .. b.description, "%d")).toBe(nil)
 			expect(#b.name <= 50 and #b.description <= 1000).toBeTruthy()
-			expect(b.id >= 0 and b.image >= 0).toBeTruthy()
-			if b.id > 0 then
-				expect(ids[b.id]).toBe(nil)
-				ids[b.id] = true
-			end
+			-- auf Roblox angelegt (tools/roblox/badges.py): echte Abzeichen- und Bild-ID
+			expect(b.id > 0 and b.image > 0).toBeTruthy()
+			expect(b.id ~= b.image).toBeTruthy()
+			expect(ids[b.id]).toBe(nil)
+			ids[b.id] = true
 		end
 		-- "Legendärer Fund" heißt wirklich ab Legendär, "Tier-Sammler" ist erreichbar
 		expect(Badges.ByKey.legendary.rule.min).toBe(Rarities.ById.legendary.order)

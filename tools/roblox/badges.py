@@ -34,10 +34,15 @@ DRY = "--dry" in sys.argv
 
 def curl(args):
     cmd = ["curl", "-sS", "--max-time", "90", "-w", "\n%{http_code}"]
-    key = os.environ.get("ROBLOX_API_KEY")
+    key = os.environ.get("ROBLOX_API_KEY", "").strip()
+    config = None
     if key:
-        cmd += ["-H", "x-api-key: " + key]
-    out = subprocess.run(cmd + args, capture_output=True, text=True)
+        if not re.fullmatch(r"[A-Za-z0-9+/=._-]+", key):
+            sys.exit("ROBLOX_API_KEY enthält unerwartete Zeichen")
+        # über stdin statt Kommandozeile, damit der Schlüssel nicht in der Prozessliste steht
+        cmd += ["--config", "-"]
+        config = 'header = "x-api-key: %s"\n' % key
+    out = subprocess.run(cmd + args, capture_output=True, text=True, input=config)
     body, _, code = out.stdout.rpartition("\n")
     try:
         data = json.loads(body) if body.strip() else {}

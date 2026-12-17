@@ -2,7 +2,9 @@
 
 „Wirf ein Ei über den Ozean für Tiere!“ ist ein Rojo-Projekt in Luau. Das gesamte Spiel
 (Welt, Inseln, Modelle, Oberfläche) wird zur Laufzeit aus Code erzeugt. Es gibt keine
-hochgeladenen Assets und keine manuell gebauten Teile in Studio.
+manuell gebauten Teile in Studio. Hochgeladen sind nur die Symbole für Gamepässe, Produkte und
+Abzeichen (`assets/store`). Das Abzeichen-Fenster zeigt die Abzeichen-Symbole über ihre
+Bild-ID.
 
 ## Abbildung in Roblox (default.project.json)
 
@@ -29,30 +31,32 @@ hochgeladenen Assets und keine manuell gebauten Teile in Studio.
 ## Schichten
 
 ```
-              ┌────────────────────────── Client ──────────────────────────┐
-              │ UI (Kit, HUD, 15 Menüs, Notify)   Controller (Katapult,    │
-              │        ▲                          Schlüpfen, Wegweiser,    │
-              │        │ State.changed            Welt, Wetter, Prompts,   │
-              │        │                          Bauen, Haustiere)        │
-              │   Core: Net ── State ── Signal ── Anim ── Sound            │
-              └────────┬───────────────────────────────▲───────────────────┘
+              ┌─────────────────────────── Client ────────────────────────────┐
+              │ UI (Kit, HUD, 17 Menüs, Notify, Fx)  Controller (Katapult,    │
+              │        ▲                             Schlüpfen, Wegweiser,    │
+              │        │ State.changed               Welt, Wetter, Prompts,   │
+              │        │                             Bauen, Haustiere)        │
+              │   Core: Net ── State ── Signal ── Anim ── Sound               │
+              └────────┬───────────────────────────────▲──────────────────────┘
        RemoteFunction  │ "Request"(aktion, …)          │ RemoteEvent "Push"(art, daten)
-              ┌────────▼───────────────────────────────┴───────────────────┐
-              │ Network (Whitelist, Typprüfung, Ratenbegrenzung, pcall)     │
-              │ Services: Data, Player, Throw, Island, Inventory, Economy,  │
-              │           Trade, Leaderboard, Monetization, Event, World,   │
-              │           Security                                         │
-              │ Domäne (reine Funktionen auf Profil-Tabellen):              │
-              │   Actions, ThrowActions, EggActions, PetActions,            │
-              │   IslandActions, EconomyActions, TradeLogic                 │
-              │ Weltbau: WorldBuilder, IslandBuilder                       │
-              └────────────────────────────┬────────────────────────────────┘
+              ┌────────▼───────────────────────────────┴──────────────────────┐
+              │ Network (Whitelist, Typprüfung, Ratenbegrenzung, pcall)       │
+              │ Services: Data, Player, Throw, Island, Inventory, Economy,    │
+              │           Trade, Leaderboard, Monetization, Event, World,     │
+              │           LiveEvent, BadgeAward, Security                     │
+              │ Domäne (reine Funktionen auf Profil-Tabellen):                │
+              │   Actions, ThrowActions, EggActions, PetActions,              │
+              │   IslandActions, EconomyActions, TradeLogic                   │
+              │ Weltbau: WorldBuilder, IslandBuilder                          │
+              └────────────────────────────┬──────────────────────────────────┘
                                            │ geteilt (Server berechnet, Client zeigt an)
-              ┌────────────────────────────▼────────────────────────────────┐
-              │ Shared: Config (Welten, Tiere, Eier, Katapulte, Gebäude, …) │
-              │         Logic (Formulas, Stats, Ballistics, Grid, DataSchema,│
-              │                RNG, Format)   Visual (Modellfabriken)       │
-              └─────────────────────────────────────────────────────────────┘
+              ┌────────────────────────────▼──────────────────────────────────┐
+              │ Shared: Config (Welten, Tiere, Eier, Katapulte, Gebäude,      │
+              │                 Abzeichen, …)                                 │
+              │         Logic (Formulas, Stats, Ballistics, Grid, DataSchema, │
+              │                RNG, Format, Collection, BadgeRules)           │
+              │         Visual (Modellfabriken)                               │
+              └───────────────────────────────────────────────────────────────┘
 ```
 
 ### Grundsätze
@@ -78,7 +82,7 @@ Die Services werden in fester Reihenfolge geladen. Danach laufen in derselben Re
 
 `Network → EventService → LiveEventService → MonetizationService → DataService → SecurityService → WorldService →
 IslandService → ThrowService → InventoryService → EconomyService → TradeService →
-LeaderboardService → PlayerService`
+LeaderboardService → BadgeAwardService → PlayerService`
 
 `PlayerService` startet zuletzt. Es verarbeitet beitretende Spieler erst, wenn alle anderen
 Services bereit sind.
@@ -100,9 +104,9 @@ Services bereit sind.
 
 **Push-Nachrichten:** `DataFull`, `Data` (gebündelte Teil-Updates, Tiere als Diff unter
 `__pets`, verschachtelte Schlüssel wie `island.pending`), `Session`, `Offline`, `Passes`,
-`Toast`, `Announce`, `Event`, `Collected`, `ThrowCharge`, `ThrowVisual`, `ThrowCancel`,
-`TradeRequest`, `TradeUpdate`, `TradeClosed`, `TradeDone`, `Leaderboards`, `OpenPanel`,
-`Splash`.
+`Toast`, `Announce`, `Event`, `Live`, `Collected`, `ThrowCharge`, `ThrowVisual`,
+`ThrowCancel`, `TradeRequest`, `TradeUpdate`, `TradeClosed`, `TradeDone`, `Leaderboards`,
+`OpenPanel`, `Splash`, `Badge`.
 
 ### Daten (`Services/DataService.luau`)
 
@@ -143,6 +147,23 @@ werden Katapult-Plattform, Stationen mit Tieren, Gebäude, Dekorationen, Labor u
 Einsammelpunkt. Verlässt der Spieler das Spiel oder wechselt die Welt, wird die Insel neu
 gebaut.
 
+### Abzeichen (`Services/BadgeAwardService.luau`)
+
+* Die Abzeichen stehen in `Config/Badges.luau`: Schlüssel, Roblox-ID, Bild-ID, Texte und eine
+  Bedingung (`throws`, `distance`, `rarity`, `species`, `rebirths` mit Mindestwert).
+* `Logic/BadgeRules.luau` berechnet Fortschritt und fällige Abzeichen rein aus dem Profil.
+  Server und Abzeichen-Fenster nutzen dieselben Zahlen.
+* Der Service prüft nach dem Laden und danach jede Sekunde alle geladenen Spieler.
+  * Für ein fälliges Abzeichen fragt er `UserHasBadgeAsync`, dann `GetBadgeInfoAsync`
+    (`IsEnabled`, 10 Minuten zwischengespeichert), dann `AwardBadgeAsync`. Jede Vergabe läuft in
+    einem eigenen Thread mit `pcall`.
+  * Erfolg und „schon besessen“ werden in `profile.badges[key] = true` gespeichert. So fragt
+    auch ein anderer Server nie doppelt.
+  * Nur eine neue Vergabe schickt `Badge` an den Client, der dann feiert.
+  * Fehler (deaktiviert, Roblox gestört) werden mit `[Abzeichen]` protokolliert und nach
+    60 s erneut versucht. Abzeichen mit ID 0 werden übersprungen.
+* Angelegt werden die Abzeichen mit `tools/roblox/badges.py` (siehe SETUP.md).
+
 ## Client
 
 * `Main.client.luau` ruft nur `Core/App.start()` auf.
@@ -154,8 +175,9 @@ gebaut.
   * `Sound`: Effekte und prozeduraler Musik-Sequenzer pro Welt.
 * **UI:**
   * `Kit` (Bausteine), `Theme`, `Root` (Ebenen World/HUD/Panels/Popups/Toasts), `HUD`,
-    `Notify` (Toasts, Dialoge, Enthüllungen), `Goals`.
-  * 15 Menüs unter `UI/Panels`. Jedes Menü beschreibt sich mit `def()`. Das Menüsystem baut
+    `Notify` (Toasts, Dialoge, Enthüllungen), `Goals`, `Fx` (Konfetti, Funken, Hüpfer,
+    fliegende Münzen und Gems; bei „Wenig Grafik“ sparsamer).
+  * 17 Menüs unter `UI/Panels`. Jedes Menü beschreibt sich mit `def()`. Das Menüsystem baut
     das Fenster und aktualisiert es, sobald sich beobachtete Schlüssel ändern.
 * **Controller:**
   * `Catapult`: Laden, Kraftmesser, Flugbahn-Vorschau, Glücks-Anzeige, Flug, Kamera, Würfe

@@ -29,8 +29,8 @@ export type Badge = {
 local list: { Badge } = {
 	{
 		key = "firstThrow",
-		id = 0,
-		image = 0,
+		id = 2961565962970951,
+		image = 72658466762467,
 		icon = "🥚",
 		color = "#3FB6E8",
 		name = "Erster Wurf",
@@ -39,8 +39,8 @@ local list: { Badge } = {
 	},
 	{
 		key = "kilometer",
-		id = 0,
-		image = 0,
+		id = 2213548640041831,
+		image = 103883189284315,
 		icon = "🌊",
 		color = "#18A99A",
 		name = "Kilometer-Wurf",
@@ -49,8 +49,8 @@ local list: { Badge } = {
 	},
 	{
 		key = "legendary",
-		id = 0,
-		image = 0,
+		id = 44365946993544,
+		image = 118520801325485,
 		icon = "⭐",
 		color = "#FFB52E",
 		name = "Legendärer Fund",
@@ -59,8 +59,8 @@ local list: { Badge } = {
 	},
 	{
 		key = "collector",
-		id = 0,
-		image = 0,
+		id = 472834233615411,
+		image = 116505827645001,
 		icon = "📖",
 		color = "#8B5CF6",
 		name = "Tier-Sammler",
@@ -69,8 +69,8 @@ local list: { Badge } = {
 	},
 	{
 		key = "rebirth",
-		id = 0,
-		image = 0,
+		id = 3279066361930741,
+		image = 117777034791254,
 		icon = "🔄",
 		color = "#C04BE0",
 		name = "Wiedergeburt",

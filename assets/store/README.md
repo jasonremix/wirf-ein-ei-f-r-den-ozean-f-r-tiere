@@ -6,9 +6,15 @@ Material für die Spielseite (Creator Hub bzw. Open Cloud).
 |---|---|---|
 | `icon.png` | Spielsymbol | 512 × 512 |
 | `thumbnail.png` | Vorschaubild auf der Spielseite | 1920 × 1080 (16:9) |
+| `shop/<key>.png` | Symbole der 9 Gamepässe und 6 Entwicklerprodukte, Dateiname = `key` in `Config/Monetization.luau` | 512 × 512 |
+| `badges/<key>.png` | Symbole der 5 Abzeichen, Dateiname = `key` in `Config/Badges.luau` | 512 × 512 |
 
-Beide Bilder wurden mit einem KI-Bildmodell (MiniMax image-01) erzeugt und danach nur
-zugeschnitten bzw. skaliert.
+Spielsymbol und Vorschaubild wurden mit einem KI-Bildmodell (MiniMax image-01) erzeugt und
+danach nur zugeschnitten bzw. skaliert. Dasselbe gilt für die Abzeichen-Symbole: Sie wurden auf
+den Medaillenkreis zugeschnitten, weil Roblox Abzeichen kreisrund anzeigt.
+
+Alle Symbole sind auf Roblox hochgeladen und ihre IDs eingetragen. Neue Abzeichen legt
+`tools/roblox/badges.py` samt Symbol an (siehe docs/SETUP.md, §4 Abzeichen).
 
 ## Name
 
