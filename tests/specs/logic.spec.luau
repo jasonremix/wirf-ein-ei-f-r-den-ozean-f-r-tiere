@@ -447,3 +447,87 @@ describe("Weltweites Wetter", function()
 		expect(LiveSchedule.multipliers(nil)).toBe(nil)
 	end)
 end)
+
+describe("Abzeichen-Regeln", function()
+	local BadgeRules = require(Shared.Logic.BadgeRules)
+	local Badges = require(Shared.Config.Badges)
+	local Animals = require(Shared.Config.Animals)
+	local B = Badges.ByKey
+
+	local function keys(list)
+		local out = {}
+		for _, b in ipairs(list) do
+			table.insert(out, b.key)
+		end
+		table.sort(out)
+		return table.concat(out, ",")
+	end
+
+	local function firstOf(rarity)
+		for _, a in ipairs(Animals.List) do
+			if a.rarity == rarity then
+				return a.id
+			end
+		end
+		error("keine Art mit Seltenheit " .. rarity)
+	end
+
+	it("liest Fortschritt aus dem Profil und meldet fällige Abzeichen", function()
+		local p = DataSchema.default()
+		expect(keys(BadgeRules.due(p))).toBe("")
+		expect(BadgeRules.progressText(B.firstThrow, p)).toBe("0 / 1 Wurf")
+		expect(BadgeRules.progressText(B.kilometer, p)).toBe("0,0 m / 1,00 km")
+		expect(BadgeRules.progressText(B.legendary, p)).toBe("Noch kein Tier gefunden")
+		expect(BadgeRules.progressText(B.collector, p)).toBe("0 / 25 Arten")
+		expect(BadgeRules.progressText(B.rebirth, p)).toBe("0 / 1 Wiedergeburt")
+
+		p.stats.throws = 3
+		p.stats.bestDistance = 412.34
+		p.discovered[firstOf("epic")] = true
+		p.discovered[firstOf("common")] = true
+		expect(keys(BadgeRules.due(p))).toBe("firstThrow")
+		expect(BadgeRules.progressText(B.firstThrow, p)).toBe("1 / 1 Wurf")
+		expect(BadgeRules.progressText(B.kilometer, p)).toBe("412,3 m / 1,00 km")
+		expect(math.abs(BadgeRules.fraction(B.kilometer, p) - 0.41234) < 1e-9).toBeTruthy()
+		expect(BadgeRules.progressText(B.legendary, p)).toBe("Bisher seltenstes: Episch")
+		expect(BadgeRules.progressText(B.collector, p)).toBe("2 / 25 Arten")
+		expect(BadgeRules.fraction(B.collector, p)).toBe(2 / 25)
+
+		-- ab Legendär zählt, auch noch seltenere Arten
+		p.discovered[firstOf("mythic")] = true
+		expect(BadgeRules.met(B.legendary, p)).toBe(true)
+		expect(BadgeRules.progressText(B.legendary, p)).toBe("Gefunden: Mythisch")
+		p.stats.bestDistance = 1000
+		p.rebirths = 1
+		expect(keys(BadgeRules.due(p))).toBe("firstThrow,kilometer,legendary,rebirth")
+		expect(BadgeRules.progressText(B.kilometer, p)).toBe("1,00 km / 1,00 km")
+
+		-- schon vergebene Abzeichen sind nicht mehr fällig
+		p.badges.firstThrow = true
+		p.badges.rebirth = true
+		expect(keys(BadgeRules.due(p))).toBe("kilometer,legendary")
+		expect(BadgeRules.owned(p, "firstThrow")).toBe(true)
+		expect(BadgeRules.owned(p, "kilometer")).toBe(false)
+	end)
+
+	it("zählt Tierarten wie das Lexikon und übersteht kaputte Daten", function()
+		local p = DataSchema.default()
+		for i = 1, 25 do
+			p.discovered[Animals.List[i].id] = true
+		end
+		p.discovered.gibt_es_nicht = true
+		p.discovered[Animals.List[30].id] = false
+		expect(BadgeRules.species(p)).toBe(25)
+		expect(BadgeRules.met(B.collector, p)).toBe(true)
+		expect(BadgeRules.progressText(B.collector, p)).toBe("25 / 25 Arten")
+
+		local broken = { stats = "kaputt", discovered = 7, rebirths = 0 / 0, badges = "x" }
+		for _, b in ipairs(Badges.List) do
+			expect(BadgeRules.met(b, broken)).toBe(false)
+			expect(BadgeRules.fraction(b, broken)).toBe(0)
+			expect(type(BadgeRules.progressText(b, broken))).toBe("string")
+		end
+		expect(#BadgeRules.due(broken)).toBe(0)
+		expect(BadgeRules.owned(broken, "firstThrow")).toBe(false)
+	end)
+end)

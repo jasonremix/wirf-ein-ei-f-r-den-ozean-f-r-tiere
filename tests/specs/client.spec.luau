@@ -196,6 +196,7 @@ describe("Menüs", function()
 		"Eggs",
 		"Pets",
 		"Index",
+		"Badges",
 		"Upgrades",
 		"Island",
 		"Worlds",
@@ -470,6 +471,85 @@ describe("Menüs", function()
 		expect(claim.Visible).toBe(false)
 		expect(w:FindFirstChild("Tier1", true).Visible).toBe(false)
 		Panels.close()
+		expectNoErrors()
+	end)
+
+	it("Abzeichen: Fortschritt je Abzeichen, erhaltene abgehakt, Feier beim Erhalt", function()
+		local Kit = require(Client.UI.Kit)
+		local Notify = require(Client.UI.Notify)
+		local Animals = require(Shared.Config.Animals)
+		local data = sampleProfile()
+		data.stats.throws = 7
+		data.stats.bestDistance = 412.34
+		data.rebirths = 0
+		data.discovered = {}
+		for i = 1, 3 do
+			data.discovered[Animals.List[i].id] = true
+		end
+		data.badges = { firstThrow = true }
+		Net.dispatch("DataFull", data)
+		Panels.open("badges")
+		Panels.flushNow()
+		local w = Panels.window("badges")
+		expect(w:FindFirstChild("Summary", true).Text).toBe("🏅 1 von 5 Abzeichen")
+		local rows = 0
+		for _, c in ipairs(w:FindFirstChild("List", true):GetChildren()) do
+			if string.sub(c.Name, 1, 6) == "Badge_" then
+				rows += 1
+			end
+		end
+		expect(rows).toBe(5)
+		local function row(key)
+			return w:FindFirstChild("Badge_" .. key, true)
+		end
+		-- erhalten: abgehakt statt Balken
+		expect(row("firstThrow"):FindFirstChild("Done").Visible).toBe(true)
+		expect(row("firstThrow"):FindFirstChild("Bar").Visible).toBe(false)
+		-- offen: Balken mit Fortschritt
+		local bar = row("kilometer"):FindFirstChild("Bar")
+		expect(bar.Visible).toBe(true)
+		expect(bar:FindFirstChild("Text").Text).toBe("412,3 m / 1,00 km")
+		expect(row("collector"):FindFirstChild("Bar"):FindFirstChild("Text").Text).toBe("3 / 25 Arten")
+		expect(row("legendary"):FindFirstChild("Name").Text).toBe("Legendärer Fund")
+		-- Bedingung erfüllt, Roblox hat noch nicht bestätigt
+		Net.dispatch("Data", { rebirths = 1 })
+		Panels.flushNow()
+		expect(row("rebirth"):FindFirstChild("Bar"):FindFirstChild("Text").Text).toBe("⏳ Wird vergeben …")
+		expect(row("rebirth"):FindFirstChild("Go").Visible).toBe(false)
+		-- offene Abzeichen führen zum nächsten Schritt
+		expect(row("kilometer"):FindFirstChild("Go").Text).toBe("🏹 Zur Werkstatt")
+		H.click(row("collector"):FindFirstChild("Go"))
+		Panels.flushNow()
+		expect(Panels.current()).toBe("index")
+		Panels.open("badges")
+		Panels.flushNow()
+		-- Server meldet die Vergabe: Feier und Haken
+		local realAnnounce = Notify.announce
+		local announced = nil
+		Notify.announce = function(text, color, rarity)
+			announced = { text = text, color = color }
+			return realAnnounce(text, color, rarity)
+		end
+		local toasts = H.playerGui:FindFirstChild("WirfEinEi_Toasts")
+		local before = #toasts:GetDescendants()
+		Net.dispatch("Badge", { key = "rebirth" })
+		Notify.announce = realAnnounce
+		Net.dispatch("Data", { badges = { firstThrow = true, rebirth = true } })
+		Panels.flushNow()
+		expect(row("rebirth"):FindFirstChild("Done").Visible).toBe(true)
+		expect(w:FindFirstChild("Summary", true).Text).toBe("🏅 2 von 5 Abzeichen")
+		expect(announced.text).toBe("🏅 Abzeichen erhalten: Wiedergeburt!")
+		expect(announced.color).toBe("#C04BE0")
+		expect(#toasts:GetDescendants() > before + 20).toBeTruthy() -- Konfetti
+		-- unbekannte Abzeichen und kaputte Meldungen werden ignoriert
+		Net.dispatch("Badge", { key = "gibtsnicht" })
+		Net.dispatch("Badge", "kaputt")
+		-- im Zusatzmenü erreichbar
+		local HUD = require(Client.UI.HUD)
+		expect(HUD.refs.menu.badges ~= nil).toBeTruthy()
+		expect(Kit.isEnabled ~= nil).toBeTruthy()
+		Panels.close()
+		Notify.closeAll()
 		expectNoErrors()
 	end)
 

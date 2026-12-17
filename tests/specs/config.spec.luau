@@ -178,4 +178,29 @@ describe("Konfiguration", function()
 			expect(string.find(string.upper(GameConfig.Codes.Hint), c.code, 1, true)).toBe(nil)
 		end
 	end)
+
+	it("Abzeichen: eindeutig, gültige Bedingungen, Texte ohne Ziffern", function()
+		local Badges = require(Config.Badges)
+		expect(#Badges.List).toBe(5)
+		local ids = {}
+		for _, b in ipairs(Badges.List) do
+			expect(Badges.ByKey[b.key]).toBe(b)
+			expect(string.match(b.key, "^%a+$") ~= nil).toBeTruthy()
+			expect(string.match(b.color, "^#%x%x%x%x%x%x$") ~= nil).toBeTruthy()
+			expect(b.rule.min > 0).toBeTruthy()
+			local kinds = { throws = true, distance = true, rarity = true, species = true, rebirths = true }
+			expect(kinds[b.rule.kind]).toBe(true)
+			-- Roblox ersetzt Ziffern in Abzeichen-Texten gern durch "#"
+			expect(string.find(b.name .. b.description, "%d")).toBe(nil)
+			expect(#b.name <= 50 and #b.description <= 1000).toBeTruthy()
+			expect(b.id >= 0 and b.image >= 0).toBeTruthy()
+			if b.id > 0 then
+				expect(ids[b.id]).toBe(nil)
+				ids[b.id] = true
+			end
+		end
+		-- "Legendärer Fund" heißt wirklich ab Legendär, "Tier-Sammler" ist erreichbar
+		expect(Badges.ByKey.legendary.rule.min).toBe(Rarities.ById.legendary.order)
+		expect(Badges.ByKey.collector.rule.min <= #Animals.List).toBeTruthy()
+	end)
 end)

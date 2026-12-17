@@ -18,6 +18,7 @@ local ORDER = {
 	"EconomyService",
 	"TradeService",
 	"LeaderboardService",
+	"BadgeAwardService",
 	"PlayerService", -- zuletzt: verarbeitet beitretende Spieler, wenn alles bereit ist
 }
 

@@ -47,6 +47,7 @@ HUD.MENU = {
 	{ id = "shop", icon = "🛒", caption = "Shop", color = C.pink, primary = true },
 	{ id = "daily", icon = "🎁", caption = "Täglich", color = C.red, primary = true },
 	{ id = "index", icon = "📖", caption = "Lexikon", color = Theme.hex("#8B5CF6") },
+	{ id = "badges", icon = "🏅", caption = "Abzeichen", color = Theme.hex("#E8A317") },
 	{ id = "rebirth", icon = "🔄", caption = "Rebirth", color = C.yellow },
 	{ id = "events", icon = "🎉", caption = "Event", color = C.teal },
 	{ id = "cosmetics", icon = "🎨", caption = "Stil", color = Theme.hex("#FF8AD8") },

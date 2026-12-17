@@ -24,6 +24,7 @@ local Notify = require(UI.Notify)
 local Panels = require(UI.Panels)
 local IslandPanel = require(UI.Panels.Island)
 local TradePanel = require(UI.Panels.Trade)
+local BadgesPanel = require(UI.Panels.Badges)
 
 local Controllers = Client.Controllers
 local Catapult = require(Controllers.Catapult)
@@ -44,6 +45,7 @@ local PANELS = {
 	"Eggs",
 	"Pets",
 	"Index",
+	"Badges",
 	"Upgrades",
 	"Island",
 	"Worlds",
@@ -163,6 +165,7 @@ function App.wire()
 		end
 	end)
 	Net.on("Offline", App.offlinePopup)
+	Net.on("Badge", BadgesPanel.celebrate)
 	Net.on("Collected", function(p)
 		if type(p) == "table" and (p.amount or 0) > 0 then
 			Notify.float("+" .. Format.number(p.amount) .. " 🪙", Theme.Colors.coin)

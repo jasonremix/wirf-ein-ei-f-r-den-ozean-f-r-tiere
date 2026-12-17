@@ -78,6 +78,7 @@ function DataSchema.default(): { [string]: any }
 		codes = {}, -- eingelöste Codes: CODE -> Zeitpunkt
 		discovered = {}, -- bereits gefundene Tierarten: Tier-ID -> true (für "NEU!" und das Lexikon)
 		collection = {}, -- abgeholte Lexikon-Stufen: Welt-ID -> Anzahl
+		badges = {}, -- auf Roblox vergebene Abzeichen: Schlüssel -> true (Config/Badges)
 		receipts = {},
 		likesGiven = {},
 		visitsGiven = {},
@@ -160,6 +161,7 @@ local DYNAMIC = {
 	codes = true,
 	discovered = true,
 	collection = true,
+	badges = true,
 	receipts = true,
 	likesGiven = true,
 	visitsGiven = true,

@@ -1124,6 +1124,145 @@ describe("Integration", function()
 			world:assertClean()
 		end)
 
+		-- Abzeichen-IDs wie auf Roblox (im Test fest, unabhängig von der Konfiguration)
+		local function badgeIds(server)
+			local Badges = server:require("Shared.Config.Badges")
+			local ids = {}
+			for i, b in ipairs(Badges.List) do
+				b.id = 9000 + i
+				ids[b.key] = b.id
+			end
+			return ids
+		end
+
+		scenario("Abzeichen: bei erfüllter Bedingung auf Roblox vergeben, gemerkt, nie doppelt", function(world)
+			local a = world:startServer({ jobId = "A" })
+			local ids = badgeIds(a)
+			local p = a:addPlayer({ userId = 5301, name = "Abzeichenjaegerin" })
+			world:advance(2)
+			-- frischer Spielstand: nichts erfüllt, nichts vergeben
+			expect(#world.badgeAwards).toBe(0)
+			expect(next(profileOf(a, p).badges)).toBe(nil)
+
+			-- erster Wurf
+			grant(a, p, function(pr)
+				pr.stats.throws = 1
+			end)
+			world:advance(1.5)
+			expect(#world.badgeAwards).toBe(1)
+			expect(world.badges[5301][ids.firstThrow]).toBe(true)
+			expect(profileOf(a, p).badges.firstThrow).toBe(true)
+			expect(a:lastPush(p, "Badge").key).toBe("firstThrow")
+
+			-- Weite, Seltenheit und Sammlung zugleich
+			local Animals = a:require("Shared.Config.Animals")
+			grant(a, p, function(pr)
+				pr.stats.bestDistance = 1000.4
+				local n = 0
+				for _, animal in ipairs(Animals.List) do
+					if animal.rarity == "legendary" and not pr.discovered[animal.id] then
+						pr.discovered[animal.id] = true
+						break
+					end
+				end
+				for _, animal in ipairs(Animals.List) do
+					if n >= 24 then
+						break
+					end
+					if not pr.discovered[animal.id] then
+						pr.discovered[animal.id] = true
+						n += 1
+					end
+				end
+			end)
+			world:advance(1.5)
+			expect(#world.badgeAwards).toBe(4)
+			local pr = profileOf(a, p)
+			expect(pr.badges.kilometer).toBe(true)
+			expect(pr.badges.legendary).toBe(true)
+			expect(pr.badges.collector).toBe(true)
+			expect(pr.badges.rebirth).toBe(nil)
+
+			-- Abzeichen auf Roblox deaktiviert: nicht vergeben, nicht gemerkt; später erneut versucht
+			local service = a:service("BadgeAwardService")
+			service.RetryAfter = 5
+			service.InfoTtl = 3
+			world.badgeDisabled[ids.rebirth] = true
+			grant(a, p, function(pr2)
+				pr2.rebirths = 1
+			end)
+			world:advance(2)
+			expect(profileOf(a, p).badges.rebirth).toBe(nil)
+			expect(#world.badgeAwards).toBe(4)
+			world.badgeDisabled[ids.rebirth] = nil
+			world:advance(7)
+			expect(profileOf(a, p).badges.rebirth).toBe(true)
+			expect(#world.badgeAwards).toBe(5)
+			expect(#a:pushes(p, "Badge")).toBe(5)
+
+			-- alles vergeben: keine weiteren Anfragen an Roblox
+			local calls = world.badgeCalls
+			world:advance(5)
+			expect(world.badgeCalls).toBe(calls)
+
+			-- gespeichert über Serverwechsel, dort ebenfalls keine Anfragen
+			a:removePlayer(p)
+			world:advance(1)
+			local b = world:startServer({ jobId = "B" })
+			badgeIds(b)
+			local p2 = b:addPlayer({ userId = 5301, name = "Abzeichenjaegerin" })
+			world:advance(3)
+			expect(profileOf(b, p2).badges.collector).toBe(true)
+			expect(profileOf(b, p2).badges.rebirth).toBe(true)
+			expect(world.badgeCalls).toBe(calls)
+			expect(#world.badgeAwards).toBe(5)
+			world:assertClean()
+		end)
+
+		scenario(
+			"Abzeichen: schon auf Roblox besessen wird nur vermerkt, Störung wird später nachgeholt",
+			function(world)
+				local a = world:startServer({ jobId = "A" })
+				local ids = badgeIds(a)
+				-- Spieler hat "Erster Wurf" schon (z. B. aus einem älteren Spielstand)
+				world.badges[5302] = { [ids.firstThrow] = true }
+				world.badgesDown = true
+				local p = a:addPlayer({ userId = 5302, name = "Veteran" })
+				world:advance(1)
+				a:service("BadgeAwardService").RetryAfter = 4
+				grant(a, p, function(pr)
+					pr.stats.throws = 12
+					pr.rebirths = 2
+				end)
+				-- Dienst gestört: nichts gemerkt, nichts gemeldet
+				world:advance(2)
+				expect(next(profileOf(a, p).badges)).toBe(nil)
+				expect(#a:pushes(p, "Badge")).toBe(0)
+				world.badgesDown = false
+				world:advance(6)
+				local pr = profileOf(a, p)
+				expect(pr.badges.firstThrow).toBe(true)
+				expect(pr.badges.rebirth).toBe(true)
+				-- nur das neue Abzeichen wurde vergeben und gefeiert
+				expect(#world.badgeAwards).toBe(1)
+				expect(world.badgeAwards[1].badgeId).toBe(ids.rebirth)
+				expect(#a:pushes(p, "Badge")).toBe(1)
+				expect(a:lastPush(p, "Badge").key).toBe("rebirth")
+				-- Abzeichen ohne Roblox-ID werden nie vergeben
+				local Badges = a:require("Shared.Config.Badges")
+				Badges.ByKey.kilometer.id = 0
+				grant(a, p, function(pr2)
+					pr2.stats.bestDistance = 5000
+				end)
+				world:advance(3)
+				expect(profileOf(a, p).badges.kilometer).toBe(nil)
+				expect(#world.badgeAwards).toBe(1)
+				-- die Störung wurde gemeldet, sonst ist alles sauber
+				expect(#world:problems()).toBe(2)
+				world:assertClean({ "[Abzeichen] Besitz von" })
+			end
+		)
+
 		scenario("Admin-Event gilt auf allen Servern, auch auf später gestarteten", function(world)
 			world.creatorId = 777
 			local a = world:startServer({ jobId = "A", setup = noSchedule })

@@ -899,6 +899,43 @@ local function makeServerServices(world, server)
 			return { Name = "Produkt " .. tostring(id), PriceInRobux = 10 }
 		end,
 	}
+	-- BadgeService: Abzeichen je Spieler; world.badgeDisabled[id] = true deaktiviert eines,
+	-- world.badgesDown lässt alle Aufrufe scheitern
+	s.BadgeService = {
+		UserHasBadgeAsync = function(_, userId, badgeId)
+			world.badgeCalls += 1
+			if world.badgesDown then
+				error("BadgeService: HTTP 503 (Service Unavailable)", 0)
+			end
+			local owned = world.badges[userId]
+			return owned ~= nil and owned[badgeId] == true
+		end,
+		GetBadgeInfoAsync = function(_, badgeId)
+			world.badgeCalls += 1
+			if world.badgesDown then
+				error("BadgeService: HTTP 503 (Service Unavailable)", 0)
+			end
+			return {
+				Name = "Abzeichen " .. tostring(badgeId),
+				Description = "",
+				IconImageId = 0,
+				IsEnabled = world.badgeDisabled[badgeId] ~= true,
+			}
+		end,
+		AwardBadgeAsync = function(_, userId, badgeId)
+			world.badgeCalls += 1
+			if world.badgesDown then
+				error("BadgeService: HTTP 503 (Service Unavailable)", 0)
+			end
+			if world.badgeDisabled[badgeId] then
+				error("BadgeService: badge is disabled", 0)
+			end
+			world.badges[userId] = world.badges[userId] or {}
+			world.badges[userId][badgeId] = true
+			table.insert(world.badgeAwards, { userId = userId, badgeId = badgeId })
+			return true
+		end,
+	}
 	s.RunService = {
 		Heartbeat = H.newSignal(),
 		Stepped = H.newSignal(),
@@ -988,6 +1025,11 @@ function I.newWorld(opts)
 		names = {},
 		friends = {},
 		passes = {},
+		badges = {},
+		badgeDisabled = {},
+		badgeAwards = {},
+		badgeCalls = 0,
+		badgesDown = false,
 		kicks = {},
 		logs = {},
 		warnings = {},
