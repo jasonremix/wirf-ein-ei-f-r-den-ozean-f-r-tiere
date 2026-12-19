@@ -1,6 +1,6 @@
 --!strict
 -- Wirtschafts-Remotes: Katapulte & Upgrades, Welten (Freischalten/Reisen), Rebirth,
--- Rebirth-Shop, Tränke, tägliche Belohnungen, Offline-Einnahmen, Kosmetik, Einstellungen.
+-- Rebirth-Shop, Tränke, tägliche Belohnungen, Offline-Einnahmen, Codes, Kosmetik, Einstellungen.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -11,6 +11,8 @@ local Cosmetics = require(Shared.Config.Cosmetics)
 local Format = require(Shared.Logic.Format)
 local Domain = script.Parent.Parent.Domain
 local EconomyActions = require(Domain.EconomyActions)
+local CodeActions = require(Domain.CodeActions)
+local Codes = require(script.Parent.Parent.Config.Codes)
 
 local EconomyService = {}
 local Reg: any
@@ -166,6 +168,21 @@ function EconomyService.Start()
 			)
 		end
 		return ok, err, data
+	end)
+
+	-- Codes ------------------------------------------------------------------------------
+	N.handle("RedeemCode", { args = { "string" }, rate = 0.5, burst = 4 }, function(player, input)
+		local profile = D.get(player)
+		local ok, err, data = CodeActions.redeem(profile, D.ctx(player), input, Codes)
+		if not ok then
+			return false, err
+		end
+		D.saveNow(player)
+		local text = CodeActions.describe(data, Format.number)
+		data.text = text
+		local from = if data.creator then " (von " .. data.creator .. ")" else ""
+		Reg.Network.toast(player, "🎟️ Code " .. data.code .. from .. " eingelöst: " .. text, "success")
+		return true, nil, data
 	end)
 
 	-- Kosmetik --------------------------------------------------------------------------

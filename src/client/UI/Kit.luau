@@ -74,6 +74,39 @@ function Kit.gradient(parent: Instance, top: Color3, bottom: Color3, rotation: n
 	}, parent)
 end
 
+-- 3D-Look für Buttons und Plaketten: oben hell, unten ein dunklerer "Sockel"
+Kit.ButtonShade = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Color3.new(1, 1, 1)),
+	ColorSequenceKeypoint.new(0.5, Color3.fromRGB(238, 238, 238)),
+	ColorSequenceKeypoint.new(0.74, Color3.fromRGB(222, 222, 222)),
+	ColorSequenceKeypoint.new(0.76, Color3.fromRGB(172, 172, 172)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(160, 160, 160)),
+})
+
+-- Weicher Glanzstreifen im oberen Drittel (liegt über der Fläche, fängt keine Eingaben ab)
+function Kit.shine(parent: Instance, inset: number?, height: number?, radius: number?): Frame
+	local i = inset or 6
+	local f = Kit.new("Frame", {
+		Name = "Shine",
+		Size = UDim2.new(1, -2 * i, height or 0.34, 0),
+		Position = UDim2.fromOffset(i, 3),
+		BackgroundColor3 = Color3.new(1, 1, 1),
+		BackgroundTransparency = 0.55,
+		BorderSizePixel = 0,
+		Active = false,
+		ZIndex = (parent :: any).ZIndex or 1,
+	}, parent)
+	Kit.new("UICorner", { CornerRadius = UDim.new(0, radius or 8) }, f)
+	Kit.new("UIGradient", {
+		Rotation = 90,
+		Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.25),
+			NumberSequenceKeypoint.new(1, 1),
+		}),
+	}, f)
+	return f
+end
+
 function Kit.list(
 	parent: Instance,
 	direction: string?,
@@ -263,11 +296,15 @@ function Kit.button(parent: Instance?, text: string, o: ButtonOpts?): TextButton
 		Selectable = true,
 	}, parent)
 	buttonColors[b] = color
-	Kit.corner(b, opts.radius or 12)
+	Kit.corner(b, opts.radius or 14)
 	Kit.stroke(b, C.outline, 3)
-	Kit.gradient(b, Color3.new(1, 1, 1), Color3.fromRGB(205, 205, 205))
+	Kit.new("UIGradient", { Color = Kit.ButtonShade, Rotation = 90 }, b)
 	if opts.strokeText ~= false then
-		Kit.textStroke(b, C.outline, 2)
+		Kit.textStroke(b, C.outline, 2.5)
+	end
+	local h = (opts.size or UDim2.fromOffset(160, 48)).Y.Offset
+	if h == 0 or h >= 30 then
+		Kit.shine(b, math.clamp(math.floor(h / 8), 4, 10), 0.32, math.max(4, (opts.radius or 14) - 4))
 	end
 	local scale = Kit.new("UIScale", { Scale = 1 }, b)
 	b.MouseEnter:Connect(function()
@@ -342,26 +379,58 @@ function Kit.iconButton(
 	size: number,
 	onClick: () -> ()
 ): TextButton
-	local b = Kit.button(parent, "", { size = UDim2.fromOffset(size, size), color = color, onClick = onClick })
+	local b = Kit.button(
+		parent,
+		"",
+		{ size = UDim2.fromOffset(size, size), color = color, onClick = onClick, radius = math.floor(size * 0.24) }
+	)
 	b.Name = "Menu_" .. caption
 	Kit.label(b, icon, {
 		name = "Icon",
-		size = UDim2.new(1, 0, 0.62, 0),
-		pos = UDim2.fromScale(0, 0.04),
-		textSize = math.floor(size * 0.48),
+		size = UDim2.new(1, 0, 0.6, 0),
+		pos = UDim2.fromScale(0, 0.03),
+		textSize = math.floor(size * 0.5),
 		font = Theme.Font,
 		color = C.white,
+		z = 2, -- über dem Glanzstreifen
 	})
 	Kit.label(b, caption, {
 		name = "Caption",
-		size = UDim2.new(1, -4, 0.3, 0),
-		pos = UDim2.new(0, 2, 0.66, 0),
-		textSize = math.max(11, math.floor(size * 0.17)),
+		size = UDim2.new(1, -6, 0.27, 0),
+		pos = UDim2.new(0, 3, 0.66, 0),
+		textSize = math.max(12, math.floor(size * 0.2)),
 		scaled = true,
 		color = C.white,
 		stroke = true,
+		z = 2,
 	})
 	return b
+end
+
+-- Eingabefeld (z. B. für Codes). Text wird nicht an andere Spieler gezeigt.
+function Kit.textBox(parent: Instance?, o: { [string]: any }?): TextBox
+	local opts = o or {}
+	local box = Kit.new("TextBox", {
+		Name = opts.name or "Input",
+		Text = "",
+		PlaceholderText = opts.placeholder or "",
+		PlaceholderColor3 = C.inkSoft,
+		ClearTextOnFocus = false,
+		Size = opts.size or UDim2.fromOffset(300, 54),
+		Position = opts.pos or UDim2.new(),
+		AnchorPoint = opts.anchor or Vector2.zero,
+		BackgroundColor3 = C.card,
+		BorderSizePixel = 0,
+		TextColor3 = C.ink,
+		Font = Theme.Font,
+		TextSize = opts.textSize or 24,
+		TextWrapped = false,
+		ClipsDescendants = true,
+		LayoutOrder = opts.order or 0,
+	}, parent)
+	Kit.corner(box, 12)
+	Kit.stroke(box, C.outline, 3)
+	return box
 end
 
 -- Kleiner roter Hinweis-Punkt (z. B. "Belohnung verfügbar")
@@ -439,7 +508,16 @@ function Kit.progress(parent: Instance, o: FrameOpts?, fillColor: Color3?): Fram
 	bar.Name = opts.name or "Progress"
 	local fill = Kit.frame(bar, { name = "Fill", size = UDim2.fromScale(0, 1), color = fillColor or C.green })
 	Kit.corner(fill, opts.radius)
-	Kit.gradient(fill, Color3.new(1, 1, 1), Color3.fromRGB(200, 200, 200))
+	Kit.new("UIGradient", {
+		Rotation = 90,
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.new(1, 1, 1)),
+			ColorSequenceKeypoint.new(0.45, Color3.fromRGB(240, 240, 240)),
+			ColorSequenceKeypoint.new(0.55, Color3.fromRGB(205, 205, 205)),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(190, 190, 190)),
+		}),
+	}, fill)
+	Kit.shine(fill, 4, 0.3, 4)
 	Kit.label(bar, "", {
 		name = "Text",
 		size = UDim2.fromScale(1, 1),
@@ -451,16 +529,28 @@ function Kit.progress(parent: Instance, o: FrameOpts?, fillColor: Color3?): Fram
 	return bar
 end
 
+local shown: { [Instance]: number } = setmetatable({}, { __mode = "k" }) :: any
+
 function Kit.setProgress(bar: Frame, fraction: number, text: string?)
 	local fill = bar:FindFirstChild("Fill") :: Frame
 	local f = math.clamp(if fraction == fraction then fraction else 0, 0, 1)
-	fill.Size = UDim2.fromScale(f, 1)
+	local before = shown[fill]
+	shown[fill] = f
+	if before == nil or f < before or math.abs(f - before) < 0.002 then
+		-- erster Wert, Zurücksetzen (z. B. Level-Aufstieg) oder winzige Änderung: sofort
+		fill.Size = UDim2.fromScale(f, 1)
+	else
+		-- Zuwachs gleitet sichtbar nach
+		Kit.tween(fill, 0.35, { Size = UDim2.fromScale(f, 1) })
+	end
 	fill.Visible = f > 0.001
 	local label = bar:FindFirstChild("Text") :: TextLabel
 	if text then
 		label.Text = text
 	end
 end
+
+Kit.TabIdle = Theme.hex("#C4A97E")
 
 export type Tabs = { frame: Frame, select: (string) -> (), current: () -> string, buttons: { [string]: TextButton } }
 
@@ -482,7 +572,7 @@ function Kit.tabs(
 	local current = items[1] and items[1].id or ""
 	local function paint()
 		for id, b in pairs(buttons) do
-			Kit.setColor(b, if id == current then C.blue else C.gray)
+			Kit.setColor(b, if id == current then C.blue else Kit.TabIdle)
 		end
 	end
 	local api: Tabs
@@ -495,7 +585,7 @@ function Kit.tabs(
 	for i, item in ipairs(items) do
 		local b = Kit.button(bar, item.label, {
 			size = UDim2.new(0, math.max(70, width), 1, 0),
-			color = C.gray,
+			color = Kit.TabIdle,
 			textSize = 16,
 			order = i,
 			onClick = function()

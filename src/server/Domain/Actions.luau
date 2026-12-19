@@ -19,10 +19,20 @@ export type Ctx = {
 	dirty: (key: string) -> (),
 	newPetId: (() -> string)?,
 	userId: number?,
+	live: Stats.Live?, -- Faktoren des weltweiten Wetter-/Admin-Events
 }
 
 function Actions.stats(ctx: Ctx)
-	return Stats.context(ctx.passes, ctx.now, ctx.eventBonus)
+	return Stats.context(ctx.passes, ctx.now, ctx.eventBonus, ctx.live)
+end
+
+-- Münzpaket im Wert von `seconds` Sekunden Einkommen plus Wurfwert, mindestens minCoins.
+-- Ohne Wetter-Faktoren, damit gekaufte oder geschenkte Pakete immer gleich viel wert sind.
+function Actions.coinRainAmount(profile: any, ctx: Ctx, seconds: number, minCoins: number?): number
+	local sctx = Stats.withoutLive(Actions.stats(ctx))
+	local perSecond = Stats.incomePerSecond(profile, sctx)
+	local throwValue = (profile.stats.bestDistance or 0) * 10
+	return math.max(minCoins or 0, math.floor((perSecond + throwValue / 60) * seconds))
 end
 
 function Actions.canAfford(profile: any, currency: string, amount: number): boolean

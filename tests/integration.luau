@@ -899,6 +899,43 @@ local function makeServerServices(world, server)
 			return { Name = "Produkt " .. tostring(id), PriceInRobux = 10 }
 		end,
 	}
+	-- BadgeService: Abzeichen je Spieler; world.badgeDisabled[id] = true deaktiviert eines,
+	-- world.badgesDown lässt alle Aufrufe scheitern
+	s.BadgeService = {
+		UserHasBadgeAsync = function(_, userId, badgeId)
+			world.badgeCalls += 1
+			if world.badgesDown then
+				error("BadgeService: HTTP 503 (Service Unavailable)", 0)
+			end
+			local owned = world.badges[userId]
+			return owned ~= nil and owned[badgeId] == true
+		end,
+		GetBadgeInfoAsync = function(_, badgeId)
+			world.badgeCalls += 1
+			if world.badgesDown then
+				error("BadgeService: HTTP 503 (Service Unavailable)", 0)
+			end
+			return {
+				Name = "Abzeichen " .. tostring(badgeId),
+				Description = "",
+				IconImageId = 0,
+				IsEnabled = world.badgeDisabled[badgeId] ~= true,
+			}
+		end,
+		AwardBadgeAsync = function(_, userId, badgeId)
+			world.badgeCalls += 1
+			if world.badgesDown then
+				error("BadgeService: HTTP 503 (Service Unavailable)", 0)
+			end
+			if world.badgeDisabled[badgeId] then
+				error("BadgeService: badge is disabled", 0)
+			end
+			world.badges[userId] = world.badges[userId] or {}
+			world.badges[userId][badgeId] = true
+			table.insert(world.badgeAwards, { userId = userId, badgeId = badgeId })
+			return true
+		end,
+	}
 	s.RunService = {
 		Heartbeat = H.newSignal(),
 		Stepped = H.newSignal(),
@@ -915,6 +952,66 @@ local function makeServerServices(world, server)
 	s.Debris = { AddItem = function() end }
 	s.TweenService = H.services.TweenService
 	s.SoundService = Instance.new("SoundService")
+	-- MessagingService: Nachrichten gehen (leicht verzögert) an alle laufenden Server der Welt
+	s.MessagingService = {
+		PublishAsync = function(_, topic, data)
+			if world.messagingDown then
+				error("MessagingService: Dienst nicht erreichbar", 0)
+			end
+			local payload = strictCopy(data, "store", "PublishAsync")
+			for _, sub in ipairs(table.clone(world.subscriptions[topic] or {})) do
+				if not sub.server.dead and not sub.disconnected then
+					local th = world.scheduler:newThread(sub.server, function()
+						sub.fn({ Data = deepCopy(payload), Sent = world.scheduler:time() })
+					end)
+					world.scheduler:schedule(world.scheduler.now + world.messagingDelay, th, nil)
+				end
+			end
+			world.published += 1
+		end,
+		SubscribeAsync = function(_, topic, fn)
+			if world.messagingDown then
+				error("MessagingService: Dienst nicht erreichbar", 0)
+			end
+			world.subscriptions[topic] = world.subscriptions[topic] or {}
+			local entry = { server = server, fn = fn, disconnected = false }
+			table.insert(world.subscriptions[topic], entry)
+			return {
+				Disconnect = function()
+					entry.disconnected = true
+				end,
+			}
+		end,
+	}
+	-- MemoryStoreService: gemeinsamer, flüchtiger Speicher aller Server (mit Ablaufzeit)
+	s.MemoryStoreService = {
+		GetSortedMap = function(_, mapName)
+			local map = {}
+			function map.SetAsync(_, key, value, ttl)
+				if world.memoryDown then
+					error("MemoryStoreService: Dienst nicht erreichbar", 0)
+				end
+				assert(type(ttl) == "number" and ttl > 0 and ttl <= 3888000, "MemoryStore: ungültige Ablaufzeit")
+				world.memory[mapName .. "/" .. key] =
+					{ value = strictCopy(value, "store", "MemoryStore"), expires = world.scheduler:time() + ttl }
+				return true
+			end
+			function map.GetAsync(_, key)
+				if world.memoryDown then
+					error("MemoryStoreService: Dienst nicht erreichbar", 0)
+				end
+				local e = world.memory[mapName .. "/" .. key]
+				if e and e.expires > world.scheduler:time() then
+					return deepCopy(e.value)
+				end
+				return nil
+			end
+			function map.RemoveAsync(_, key)
+				world.memory[mapName .. "/" .. key] = nil
+			end
+			return map
+		end,
+	}
 	return s
 end
 
@@ -928,6 +1025,11 @@ function I.newWorld(opts)
 		names = {},
 		friends = {},
 		passes = {},
+		badges = {},
+		badgeDisabled = {},
+		badgeAwards = {},
+		badgeCalls = 0,
+		badgesDown = false,
 		kicks = {},
 		logs = {},
 		warnings = {},
@@ -938,6 +1040,13 @@ function I.newWorld(opts)
 		verbose = opts.verbose == true,
 		studio = false,
 		client = nil,
+		creatorId = opts.creatorId or 0,
+		subscriptions = {},
+		messagingDelay = 0.2,
+		messagingDown = false,
+		memoryDown = false,
+		memory = {},
+		published = 0,
 	}
 	activeWorld = world
 
@@ -1058,6 +1167,8 @@ function I.newWorld(opts)
 			JobId = server.jobId,
 			PlaceId = 0,
 			PlaceVersion = 1,
+			CreatorId = sopts.creatorId or self.creatorId,
+			CreatorType = Enum.CreatorType.User,
 			GetService = function(_, name)
 				local svc = services[name]
 				if svc == nil then

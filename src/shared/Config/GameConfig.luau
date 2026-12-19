@@ -17,10 +17,15 @@ GameConfig.SessionLockTimeout = 600 -- Sekunden ohne Erneuerung, danach gilt ein
 GameConfig.SessionForceSteal = 75
 GameConfig.LoadRetryDelay = 2
 
--- Welt-Layout
-GameConfig.MaxPlots = 8
-GameConfig.PlotSpacing = 170
-GameConfig.ZoneSpacing = 4200
+-- Welt-Layout: Jede Welt ist eine Inselstadt mit PlotColumns × PlotRows Grundstücken
+-- (ein Grundstück pro Spieler, Servergröße = MaxPlots). Reihe 1 liegt an der Küste,
+-- die Reihen dahinter werfen über die vorderen Inseln hinweg aufs Meer.
+GameConfig.PlotColumns = 25
+GameConfig.PlotRows = 8
+GameConfig.MaxPlots = GameConfig.PlotColumns * GameConfig.PlotRows -- 200 Spieler pro Server
+GameConfig.PlotSpacing = 170 -- Abstand der Inseln in einer Reihe (X)
+GameConfig.RowSpacing = 240 -- Abstand der Reihen (Z)
+GameConfig.ZoneSpacing = 6000
 GameConfig.CellSize = 6 -- Studs pro Raster-Zelle auf der Insel
 GameConfig.IslandHeight = 4 -- Oberkante der Insel (Y)
 GameConfig.OceanLevel = 0
@@ -48,6 +53,10 @@ GameConfig.Throw = {
 	VisualDivisor = 20,
 	VisualMinTime = 1.8,
 	VisualMaxTime = 5.5,
+	-- Reichweite fremder Würfe (bei bis zu 200 Spielern pro Server)
+	NearRadius = 260, -- Studs um das Katapult: Nachbarn sehen jeden Wurf (Laden, Abschuss, Abbruch)
+	ViewRadius = 900, -- Studs um die Flugbahn: weiter weg wird nichts übertragen
+	FarPerSecond = 3, -- höchstens so viele entfernte Würfe pro Sekunde und Zuschauer
 }
 
 -- Tiere / Inventar
@@ -108,9 +117,33 @@ GameConfig.Security = {
 }
 
 GameConfig.Leaderboard = {
-	RefreshInterval = 120,
-	UpdateInterval = 150,
+	RefreshInterval = 120, -- Sekunden zwischen zwei Lesungen der globalen Listen
+	SubmitInterval = 60, -- Sekunden: höchstens so oft werden die Werte eines Spielers geschrieben
 	TopCount = 50,
+}
+
+-- Codes (die Codes selbst stehen nur auf dem Server: src/server/Config/Codes.luau)
+-- Schlüpfen am Landepunkt: Auftauchen, Spannung (wächst mit der Seltenheit) und Zeigedauer
+GameConfig.Hatch = {
+	Settle = 0.4, -- s, Ei taucht nach dem Aufschlag auf
+	SuspenseBase = 0.75, -- s, Wackeln & Risse bei "Gewöhnlich"
+	SuspenseStep = 0.2, -- s mehr je Seltenheitsstufe
+	SuspenseMax = 2.2,
+	Show = 2.6, -- s, Tier steht in der Schale
+	ShowRare = 3.2, -- ab Legendär
+}
+
+-- Sekunden vom Aufschlag bis zum Aufplatzen des Eis (Client-Animation und Server-Ansage)
+function GameConfig.hatchDelay(rarityOrder: number): number
+	local h = GameConfig.Hatch
+	local r = math.clamp(rarityOrder, 1, 9)
+	return h.Settle + math.min(h.SuspenseMax, h.SuspenseBase + h.SuspenseStep * (r - 1))
+end
+
+GameConfig.Codes = {
+	MaxLength = 24,
+	-- Hinweis im Codes-Fenster, z. B. das nächste Like-Ziel
+	Hint = "Neue Codes gibt es bei Like-Zielen 👍 und mit jedem Update. Like das Spiel, dann geht es schneller!",
 }
 
 return GameConfig

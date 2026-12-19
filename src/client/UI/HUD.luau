@@ -2,6 +2,7 @@
 -- Hauptanzeige: Level & XP, Währungen, Einkommen, Menüleiste, Ziel-Tracker, aktive Tränke,
 -- Event-Anzeige, Schnellreise und das Wurf-Panel (Winkel, Kraftmesser, Wind, Ei-Auswahl).
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -13,10 +14,12 @@ local GameConfig = require(Shared.Config.GameConfig)
 local Format = require(Shared.Logic.Format)
 local Formulas = require(Shared.Logic.Formulas)
 local Stats = require(Shared.Logic.Stats)
+local Collection = require(Shared.Logic.Collection)
 
 local Theme = require(script.Parent.Theme)
 local Kit = require(script.Parent.Kit)
 local Root = require(script.Parent.Root)
+local Fx = require(script.Parent.Fx)
 local Panels = require(script.Parent.Panels)
 local Goals = require(script.Parent.Goals)
 local Notify = require(script.Parent.Notify)
@@ -34,20 +37,25 @@ HUD.onAngle = Signal.new() -- (delta)
 HUD.onAutoAim = Signal.new()
 HUD.onBuildPressed = Signal.new()
 
+-- primary: große Knöpfe links (Handy: gut treffbar); der Rest liegt hinter "Mehr"
 HUD.MENU = {
-	{ id = "eggs", icon = "🥚", caption = "Eier", color = C.orange },
-	{ id = "pets", icon = "🐾", caption = "Tiere", color = C.green },
-	{ id = "upgrades", icon = "🏹", caption = "Werkstatt", color = C.blue },
-	{ id = "island", icon = "🏝️", caption = "Insel", color = C.teal },
-	{ id = "worlds", icon = "🗺️", caption = "Welten", color = C.purple },
-	{ id = "shop", icon = "🛒", caption = "Shop", color = C.pink },
+	{ id = "eggs", icon = "🥚", caption = "Eier", color = C.orange, primary = true },
+	{ id = "pets", icon = "🐾", caption = "Tiere", color = C.green, primary = true },
+	{ id = "upgrades", icon = "🏹", caption = "Werkstatt", color = C.blue, primary = true },
+	{ id = "island", icon = "🏝️", caption = "Insel", color = C.teal, primary = true },
+	{ id = "worlds", icon = "🗺️", caption = "Welten", color = C.purple, primary = true },
+	{ id = "shop", icon = "🛒", caption = "Shop", color = C.pink, primary = true },
+	{ id = "daily", icon = "🎁", caption = "Täglich", color = C.red, primary = true },
+	{ id = "index", icon = "📖", caption = "Lexikon", color = Theme.hex("#8B5CF6") },
+	{ id = "badges", icon = "🏅", caption = "Abzeichen", color = Theme.hex("#E8A317") },
 	{ id = "rebirth", icon = "🔄", caption = "Rebirth", color = C.yellow },
-	{ id = "daily", icon = "🎁", caption = "Täglich", color = C.red },
 	{ id = "events", icon = "🎉", caption = "Event", color = C.teal },
 	{ id = "cosmetics", icon = "🎨", caption = "Stil", color = Theme.hex("#FF8AD8") },
 	{ id = "trade", icon = "🤝", caption = "Handel", color = C.orange },
 	{ id = "leaderboards", icon = "🏆", caption = "Ränge", color = Theme.hex("#E8B400") },
 	{ id = "settings", icon = "⚙️", caption = "Optionen", color = C.gray },
+	{ id = "codes", icon = "🎟️", caption = "Codes", color = C.pink },
+	{ id = "admin", icon = "🛠️", caption = "Admin", color = C.dark, adminOnly = true },
 }
 
 local refs: { [string]: any } = {}
@@ -66,29 +74,54 @@ local function pill(
 ): TextLabel
 	local f = Kit.frame(parent, {
 		name = name,
-		size = UDim2.fromOffset(width, 42),
+		size = UDim2.fromOffset(width, 44),
 		color = C.panel,
-		radius = 21,
+		radius = 22,
 		stroke = true,
 		order = order,
 	})
+	Kit.gradient(f, Color3.new(1, 1, 1), Color3.fromRGB(236, 226, 206))
 	local circle = Kit.frame(f, {
-		size = UDim2.fromOffset(46, 46),
-		pos = UDim2.new(0, -6, 0.5, 0),
+		name = "Icon",
+		size = UDim2.fromOffset(54, 54),
+		pos = UDim2.new(0, -10, 0.5, 0),
 		anchor = Vector2.new(0, 0.5),
 		color = color,
 		stroke = true,
+		z = 2,
 	})
 	Kit.round(circle)
-	Kit.label(circle, icon, { size = UDim2.fromScale(1, 1), textSize = 24 })
+	Kit.new("UIGradient", { Color = Kit.ButtonShade, Rotation = 90 }, circle)
+	Kit.shine(circle, 10, 0.3, 12)
+	Kit.label(circle, icon, { size = UDim2.fromScale(1, 1), textSize = 28, z = 3 })
 	return Kit.label(f, "0", {
 		name = "Value",
-		size = UDim2.new(1, -52, 1, 0),
-		pos = UDim2.fromOffset(46, 0),
-		textSize = 22,
+		size = UDim2.new(1, -58, 1, -6),
+		pos = UDim2.fromOffset(48, 3),
+		textSize = 26,
 		scaled = true,
 		color = C.ink,
 	})
+end
+
+-- Kleiner "+"-Knopf an einer Währung (führt in den Shop)
+local function plusButton(pillValue: TextLabel, tab: string)
+	local f = pillValue.Parent :: Frame
+	local b = Kit.button(f, "+", {
+		name = "Plus",
+		size = UDim2.fromOffset(30, 30),
+		pos = UDim2.new(1, 6, 0.5, 0),
+		anchor = Vector2.new(1, 0.5),
+		color = C.green,
+		textSize = 22,
+		radius = 15,
+		z = 3,
+		onClick = function()
+			Panels.open("shop", { tab = tab })
+		end,
+	})
+	pillValue.Size = UDim2.new(1, -86, 1, -6)
+	return b
 end
 
 local function buildProfile(layer: Frame)
@@ -139,14 +172,17 @@ local function buildCurrencies(layer: Frame)
 		pos = UDim2.new(0.5, 0, 0, Root.topInset + 6),
 		anchor = Vector2.new(0.5, 0),
 	})
-	Kit.list(f, "x", 18, Enum.HorizontalAlignment.Center)
-	refs.coins = pill(f, "Coins", "🪙", C.coin, 190, 1)
-	refs.gems = pill(f, "Gems", "💎", C.gem, 140, 2)
-	refs.rp = pill(f, "RebirthPoints", "🔄", C.rebirth, 110, 3)
+	Kit.list(f, "x", 24, Enum.HorizontalAlignment.Center)
+	refs.coins = pill(f, "Coins", "🪙", C.coin, 200, 1)
+	refs.gems = pill(f, "Gems", "💎", C.gem, 160, 2)
+	refs.rp = pill(f, "RebirthPoints", "🔄", C.rebirth, 116, 3)
 	refs.tokens = pill(f, "Tokens", "🎉", C.teal, 130, 4)
+	refs.gemsPlus = plusButton(refs.gems, "products")
+	Fx.targets.coins = refs.coins.Parent :: GuiObject
+	Fx.targets.gems = refs.gems.Parent :: GuiObject
 	refs.rpFrame = refs.rp.Parent
 	refs.tokenFrame = refs.tokens.Parent
-	refs.tokenIcon = (refs.tokens.Parent :: Instance):FindFirstChildOfClass("Frame")
+	refs.tokenIcon = (refs.tokens.Parent :: Instance):FindFirstChild("Icon")
 
 	local sub = Kit.frame(layer, {
 		name = "SubBar",
@@ -183,37 +219,97 @@ local function buildCurrencies(layer: Frame)
 	refs.collect.Visible = false
 end
 
+local MENU_SIZE = 78 -- Hauptknöpfe (auf dem Handy etwa 48 pt)
+local MORE_SIZE = 70
+local MENU_GAP = 10
+
+function HUD.setMoreOpen(open: boolean)
+	local more = refs.more :: Frame?
+	if not more then
+		return
+	end
+	more.Visible = open
+	if open then
+		local sc = more:FindFirstChildOfClass("UIScale") or Kit.new("UIScale", {}, more)
+		sc.Scale = 0.85
+		Kit.tween(sc, 0.16, { Scale = 1 }, Enum.EasingStyle.Back)
+	end
+	if refs.moreButton then
+		(refs.moreButton :: any).Icon.Text = if open then "✖️" else "☰"
+	end
+end
+
 local function buildMenu(layer: Frame)
 	local f = Kit.frame(layer, {
 		name = "Menu",
-		size = UDim2.fromOffset(3 * 64 + 2 * 8, 5 * 72),
-		pos = UDim2.fromOffset(14, Root.topInset + 92),
+		size = UDim2.fromOffset(2 * MENU_SIZE + MENU_GAP, 4 * MENU_SIZE + 3 * MENU_GAP),
+		pos = UDim2.fromOffset(14, Root.topInset + 96),
 	})
-	Kit.grid(f, Vector2.new(64, 64), 8)
+	Kit.grid(f, Vector2.new(MENU_SIZE, MENU_SIZE), MENU_GAP)
+	-- Ausklappfeld für die übrigen Menüs, rechts neben den Hauptknöpfen
+	local more = Kit.frame(layer, {
+		name = "More",
+		size = UDim2.fromOffset(3 * MORE_SIZE + 2 * 10 + 24, 3 * MORE_SIZE + 2 * 10 + 24),
+		pos = UDim2.fromOffset(14 + 2 * MENU_SIZE + MENU_GAP + 12, Root.topInset + 96),
+		color = C.panel,
+		radius = 20,
+		stroke = true,
+		strokeThickness = 4,
+		z = 4,
+	})
+	Kit.padding(more, 12)
+	Kit.grid(more, Vector2.new(MORE_SIZE, MORE_SIZE), 10)
+	more.Visible = false
+	refs.more = more
 	refs.menu = {}
+	local order = 0
 	for i, m in ipairs(HUD.MENU) do
-		local b = Kit.iconButton(f, m.icon, m.caption, m.color, 64, function()
+		local parent = if m.primary then f else more
+		local size = if m.primary then MENU_SIZE else MORE_SIZE
+		local b = Kit.iconButton(parent, m.icon, m.caption, m.color, size, function()
+			HUD.setMoreOpen(false)
 			Panels.toggle(m.id)
 		end)
 		b.LayoutOrder = i
+		if not m.primary then
+			b.ZIndex = 5
+		end
 		refs.menu[m.id] = b
+		order = i
 	end
+	refs.moreButton = Kit.iconButton(f, "☰", "Mehr", Theme.hex("#7C8AA5"), MENU_SIZE, function()
+		HUD.setMoreOpen(not more.Visible)
+	end)
+	refs.moreButton.LayoutOrder = order + 1
+	refs.moreButton.Name = "Menu_Mehr"
+	Panels.opened:Connect(function()
+		HUD.setMoreOpen(false)
+	end)
+	-- Admin-Knopf nur für Admins (der Server setzt das Attribut und prüft jede Aktion selbst)
+	local adminButton = refs.menu.admin
+	local function updateAdmin()
+		adminButton.Visible = Players.LocalPlayer:GetAttribute("Admin") == true
+	end
+	updateAdmin()
+	Players.LocalPlayer:GetAttributeChangedSignal("Admin"):Connect(updateAdmin)
 	refs.dailyBadge = Kit.badge(refs.menu.daily)
 	refs.eventBadge = Kit.badge(refs.menu.events)
 	refs.tradeBadge = Kit.badge(refs.menu.trade)
+	refs.indexBadge = Kit.badge(refs.menu.index, "🎁")
+	refs.moreBadge = Kit.badge(refs.moreButton)
 
-	-- Schnellreise
+	-- Schnellreise: zwei Reihen breiter Knöpfe mit Beschriftung
 	local travel = Kit.frame(layer, {
 		name = "Travel",
-		size = UDim2.fromOffset(3 * 64 + 2 * 8, 48),
-		pos = UDim2.fromOffset(14, Root.topInset + 92 + 5 * 72 + 4),
+		size = UDim2.fromOffset(2 * MENU_SIZE + MENU_GAP, 2 * 46 + 8),
+		pos = UDim2.fromOffset(14, Root.topInset + 96 + 4 * MENU_SIZE + 3 * MENU_GAP + 12),
 	})
-	Kit.list(travel, "x", 8)
-	local function travelButton(icon: string, target: string, color: Color3, order: number): TextButton
-		local b = Kit.button(travel, icon, {
-			size = UDim2.fromOffset(48, 46),
+	Kit.grid(travel, Vector2.new(MENU_SIZE, 46), 8).CellPadding = UDim2.fromOffset(MENU_GAP, 8)
+	local function travelButton(text: string, target: string, color: Color3, order: number): TextButton
+		local b = Kit.button(travel, text, {
+			size = UDim2.fromOffset(MENU_SIZE, 46),
 			color = color,
-			textSize = 22,
+			textSize = 16,
 			order = order,
 			onClick = function()
 				Net.callOnce("Teleport", target)
@@ -222,14 +318,14 @@ local function buildMenu(layer: Frame)
 		b.Name = "Travel_" .. target
 		return b
 	end
-	travelButton("🏹", "catapult", C.blue, 1)
-	travelButton("🏠", "home", C.green, 2)
-	travelButton("⚓", "hub", C.purple, 3)
-	refs.build = Kit.button(travel, "🔨", {
+	travelButton("🏹 Wurf", "catapult", C.blue, 1)
+	travelButton("🏠 Heim", "home", C.green, 2)
+	travelButton("⚓ Hafen", "hub", C.purple, 3)
+	refs.build = Kit.button(travel, "🔨 Bauen", {
 		name = "Build",
-		size = UDim2.fromOffset(48, 46),
+		size = UDim2.fromOffset(MENU_SIZE, 46),
 		color = C.orange,
-		textSize = 22,
+		textSize = 16,
 		order = 4,
 		onClick = function()
 			HUD.onBuildPressed:Fire()
@@ -303,8 +399,23 @@ local function buildRight(layer: Frame)
 		end,
 	})
 	refs.eventPill.Visible = false
+	-- Weltweites Wetter-/Admin-Event
+	refs.livePill = Kit.button(col, "", {
+		name = "LivePill",
+		size = UDim2.fromOffset(300, 40),
+		color = C.blue,
+		textSize = 17,
+		order = 3,
+		onClick = function()
+			local e = State.activeLive()
+			if e then
+				Notify.toast(e.icon .. " " .. e.description, "info")
+			end
+		end,
+	})
+	refs.livePill.Visible = false
 	-- Tränke
-	refs.boosts = Kit.frame(col, { name = "Boosts", size = UDim2.fromOffset(300, 0), order = 3 })
+	refs.boosts = Kit.frame(col, { name = "Boosts", size = UDim2.fromOffset(300, 0), order = 4 })
 	refs.boosts.AutomaticSize = Enum.AutomaticSize.Y
 	Kit.list(refs.boosts, "y", 6, Enum.HorizontalAlignment.Right)
 end
@@ -318,7 +429,7 @@ HUD.throwRefs = throwRefs
 local function buildThrowPanel(layer: Frame)
 	local panel = Kit.frame(layer, {
 		name = "ThrowPanel",
-		size = UDim2.fromOffset(640, 136),
+		size = UDim2.fromOffset(700, 136),
 		pos = UDim2.new(0.5, 0, 1, -14),
 		anchor = Vector2.new(0.5, 1),
 		color = C.panel,
@@ -328,12 +439,12 @@ local function buildThrowPanel(layer: Frame)
 		strokeThickness = 4,
 	})
 	throwRefs.panel = panel
-	-- obere Zeile: Wind, Ei, Vorhersage
+	-- obere Zeile: Wind, Ei, Vorhersage, Glück
 	local top = Kit.frame(panel, { size = UDim2.new(1, -20, 0, 34), pos = UDim2.fromOffset(10, 8) })
 	Kit.list(top, "x", 8, Enum.HorizontalAlignment.Center)
 	throwRefs.wind = Kit.label(top, "🌬️ 0 m/s", {
 		name = "Wind",
-		size = UDim2.fromOffset(150, 34),
+		size = UDim2.fromOffset(140, 34),
 		textSize = 17,
 		order = 1,
 		bg = C.cardAlt,
@@ -341,7 +452,7 @@ local function buildThrowPanel(layer: Frame)
 	Kit.corner(throwRefs.wind, 10)
 	throwRefs.egg = Kit.button(top, "🥚 Strand-Ei", {
 		name = "Egg",
-		size = UDim2.fromOffset(250, 34),
+		size = UDim2.fromOffset(212, 34),
 		color = C.orange,
 		textSize = 16,
 		order = 2,
@@ -351,12 +462,22 @@ local function buildThrowPanel(layer: Frame)
 	})
 	throwRefs.predict = Kit.label(top, "", {
 		name = "Predict",
-		size = UDim2.fromOffset(170, 34),
+		size = UDim2.fromOffset(160, 34),
 		textSize = 16,
 		order = 3,
 		bg = C.cardAlt,
 	})
 	Kit.corner(throwRefs.predict, 10)
+	-- Glücks-Multiplikator für diesen Wurf (steigt mit der Weite)
+	throwRefs.luck = Kit.label(top, "🍀 ×1", {
+		name = "Luck",
+		size = UDim2.fromOffset(140, 34),
+		textSize = 18,
+		order = 4,
+		bg = C.cardAlt,
+		color = Theme.darken(C.green, 0.35),
+	})
+	Kit.corner(throwRefs.luck, 10)
 
 	-- untere Zeile: Winkel, Kraftmesser, Wurf-Button
 	local row = Kit.frame(panel, { size = UDim2.new(1, -20, 0, 76), pos = UDim2.fromOffset(10, 50) })
@@ -465,7 +586,28 @@ local function buildThrowPanel(layer: Frame)
 			Net.callOnce("Teleport", "catapult")
 		end,
 	})
+	-- Wegweiser-Hinweis für Einsteiger (über dem Knopf "Zum Katapult")
+	throwRefs.guideHint = Kit.label(layer, "", {
+		name = "GuideHint",
+		size = UDim2.fromOffset(700, 30),
+		pos = UDim2.new(0.5, 0, 1, -84),
+		anchor = Vector2.new(0.5, 1),
+		textSize = 22,
+		color = C.white,
+		stroke = true,
+	})
+	throwRefs.guideHint.Visible = false
 	panel.Visible = false
+end
+
+-- Hinweistext der Wegweiser-Pfeile (nil = ausblenden)
+function HUD.setGuideHint(text: string?)
+	local l = throwRefs.guideHint
+	if not l then
+		return
+	end
+	l.Visible = text ~= nil and not throwRefs.panel.Visible
+	l.Text = text or ""
 end
 
 -- API für den Katapult-Controller
@@ -529,6 +671,16 @@ function HUD.throw.setPrediction(meters: number?)
 	throwRefs.predict.Text = if meters then "🎯 max. ≈ " .. Format.distance(meters) else ""
 end
 
+-- Glück: grün, ab ×10 gold, ab ×50 pink (z. B. Galaxie-Nacht)
+function HUD.throw.setLuck(luck: number)
+	local l = throwRefs.luck :: TextLabel
+	l.Text = "🍀 " .. Format.multiplier(luck)
+	l.TextColor3 = if luck >= 50
+		then Color3.fromRGB(235, 60, 200)
+		elseif luck >= 10 then Theme.darken(C.coin, 0.3)
+		else Theme.darken(C.green, 0.35)
+end
+
 function HUD.throw.setHint(text: string)
 	throwRefs.hint.Text = text
 end
@@ -536,10 +688,42 @@ end
 ------------------------------------------------------------------------------------------
 -- Aktualisierung
 ------------------------------------------------------------------------------------------
+-- Münzen und Gems zählen sichtbar hoch, statt zu springen (Ausgaben werden sofort angezeigt)
+local COUNT_TIME = 0.6
+type Counter = { label: TextLabel, shown: number, from: number, target: number, t: number }
+local counters: { [string]: Counter } = {}
+
+local function setCounter(key: string, label: TextLabel, value: number)
+	local c = counters[key]
+	if not c or value < c.target then
+		counters[key] = { label = label, shown = value, from = value, target = value, t = COUNT_TIME }
+		label.Text = Format.number(value)
+		return
+	end
+	if value == c.target then
+		return
+	end
+	c.from = c.shown
+	c.target = value
+	c.t = 0
+	Fx.pop(label.Parent :: GuiObject, 0.08)
+end
+
+local function tickCounters(dt: number)
+	for _, c in pairs(counters) do
+		if c.t < COUNT_TIME then
+			c.t = math.min(COUNT_TIME, c.t + dt)
+			local p = 1 - (1 - c.t / COUNT_TIME) ^ 3
+			c.shown = if c.t >= COUNT_TIME then c.target else c.from + (c.target - c.from) * p
+			c.label.Text = Format.number(if c.t >= COUNT_TIME then c.target else math.floor(c.shown))
+		end
+	end
+end
+
 local function updateCurrencies()
 	local d = State.data
-	refs.coins.Text = Format.number(d.coins)
-	refs.gems.Text = Format.number(d.gems)
+	setCounter("coins", refs.coins, d.coins)
+	setCounter("gems", refs.gems, d.gems)
 	refs.rp.Text = Format.number(d.rebirthPoints)
 	refs.rpFrame.Visible = d.rebirths > 0 or d.rebirthPoints > 0
 	local e = State.activeEvent()
@@ -638,6 +822,22 @@ local function updateEvent()
 	end
 end
 
+local function updateLive()
+	local e = State.activeLive()
+	refs.livePill.Visible = e ~= nil
+	if e and State.live then
+		refs.livePill.Text = string.format(
+			"%s %s  •  %s  •  %s",
+			e.icon,
+			e.name,
+			e.effect,
+			Format.time(State.live.endsAt - State.now())
+		)
+		Kit.setColor(refs.livePill, Theme.hex(e.color))
+	end
+end
+HUD.updateLive = updateLive
+
 local function updateDaily()
 	local daily = State.session and State.session.daily
 	local d = State.data
@@ -660,7 +860,18 @@ function HUD.setBuildVisible(visible: boolean)
 end
 
 local elapsed = 0
+local function updateMoreBadge()
+	-- Hinweis auf "Mehr", solange dahinter etwas wartet
+	refs.moreBadge.Visible = refs.eventBadge.Visible or refs.tradeBadge.Visible or refs.indexBadge.Visible
+end
+
+local function updateIndex()
+	refs.indexBadge.Visible = State.data ~= nil and Collection.claimableCount(State.data) > 0
+	updateMoreBadge()
+end
+
 local function onHeartbeat(dt: number)
+	tickCounters(dt)
 	elapsed += dt
 	if elapsed < 1 then
 		return
@@ -672,7 +883,9 @@ local function onHeartbeat(dt: number)
 	updateIncome()
 	updateBoosts()
 	updateEvent()
+	updateLive()
 	updateDaily()
+	updateMoreBadge()
 end
 
 local initialized = false
@@ -696,13 +909,26 @@ function HUD.init()
 	)
 	State.watch({ "level", "xp", "worlds", "rebirths" }, updateLevel)
 	State.watch({ "pets", "island", "perks", "boosts", "passes", "rebirths", "worlds", "event" }, updateIncome)
-	State.watch(
-		{ "stats", "island", "island.pending", "pets", "catapults", "worlds", "level", "rebirths", "coins", "settings" },
-		updateGoal
-	)
+	State.watch({
+		"stats",
+		"island",
+		"island.pending",
+		"pets",
+		"catapults",
+		"worlds",
+		"level",
+		"rebirths",
+		"coins",
+		"settings",
+		"discovered",
+		"collection",
+	}, updateGoal)
 	State.watch({ "boosts", "passes" }, updateBoosts)
 	State.watch({ "event", "session" }, updateEvent)
+	State.watch({ "live", "session" }, updateLive)
+	State.watch({ "live" }, updateIncome)
 	State.watch({ "daily", "session" }, updateDaily)
+	State.watch({ "discovered", "collection" }, updateIndex)
 	RunService.Heartbeat:Connect(onHeartbeat)
 
 	-- Hinweistext je nach Eingabegerät

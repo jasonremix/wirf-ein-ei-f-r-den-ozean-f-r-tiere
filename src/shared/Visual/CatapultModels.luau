@@ -396,6 +396,118 @@ function CatapultModels.build(catId: string, skinId: string?): Model
 	return model
 end
 
+-- Ausbaustufe sichtbar machen: Fahnen (ab Bronze/Silber), leuchtende Edelsteine (ab Gold) und
+-- eine Funkel-Aura (Diamant). Die Teile liegen im Untermodell "Tier" am Boden des Gestells.
+function CatapultModels.decorate(model: Model, tier: number)
+	local old = model:FindFirstChild("Tier")
+	if old then
+		old:Destroy()
+	end
+	local root0 = model.PrimaryPart
+	if root0 then
+		for _, name in ipairs({ "FX_TierSparkle", "TierLight" }) do
+			local x = root0:FindFirstChild(name)
+			if x then
+				x:Destroy()
+			end
+		end
+	end
+	model:SetAttribute("UpgradeTier", tier)
+	if tier <= 0 then
+		return
+	end
+	local info = Catapults.UpgradeTiers[math.min(tier, #Catapults.UpgradeTiers)]
+	local color = Util.color(info.color)
+	local folder = Instance.new("Model")
+	folder.Name = "Tier"
+	-- Grundfläche des Gestells (ohne Arm) im Modellraum; Ursprung = Bodenmitte
+	local minX, maxX, minZ, maxZ = -2, 2, -2, 2
+	local root = model.PrimaryPart
+	local origin = if root then root.CFrame else CFrame.new()
+	for _, d in ipairs(model:GetChildren()) do
+		if d:IsA("BasePart") and d ~= root then
+			local pos = origin:PointToObjectSpace(d.CFrame.Position)
+			local half = d.Size / 2
+			minX = math.min(minX, pos.X - half.X)
+			maxX = math.max(maxX, pos.X + half.X)
+			minZ = math.min(minZ, pos.Z - half.Z)
+			maxZ = math.max(maxZ, pos.Z + half.Z)
+		end
+	end
+	-- Fahnen stehen seitlich mittig neben dem Gestell (dort schwingt kein Arm, dort steht kein Rad),
+	-- das Tuch weht nach außen
+	local midZ = (minZ + maxZ) / 2
+	local function flag(x: number, outward: number)
+		local poleHeight = 6
+		p(
+			folder,
+			"FlagPole",
+			"cylinder",
+			Vector3.new(poleHeight, 0.28, 0.28),
+			origin * CFrame.new(x, poleHeight / 2, midZ) * CFrame.Angles(0, 0, math.pi / 2),
+			Color3.fromRGB(110, 78, 48),
+			Enum.Material.Wood
+		)
+		p(
+			folder,
+			"FlagTop",
+			"ball",
+			Vector3.new(0.6, 0.6, 0.6),
+			origin * CFrame.new(x, poleHeight + 0.2, midZ),
+			color,
+			Enum.Material.Metal
+		)
+		p(
+			folder,
+			"Flag",
+			"block",
+			Vector3.new(2.3, 1.5, 0.12),
+			origin * CFrame.new(x + 1.25 * outward, poleHeight - 0.9, midZ),
+			color,
+			Enum.Material.Fabric
+		)
+		p(
+			folder,
+			"FlagStripe",
+			"block",
+			Vector3.new(2.3, 0.35, 0.14),
+			origin * CFrame.new(x + 1.25 * outward, poleHeight - 0.9, midZ),
+			Color3.new(1, 1, 1),
+			Enum.Material.Fabric
+		)
+	end
+	flag(minX - 0.7, -1)
+	if tier >= 2 then
+		flag(maxX + 0.7, 1)
+	end
+	if tier >= 3 then
+		-- leuchtende Edelsteine vor dem Gestell
+		for _, x in ipairs({ minX + 0.5, maxX - 0.5 }) do
+			p(
+				folder,
+				"Gem",
+				"ball",
+				Vector3.new(0.9, 0.9, 0.9),
+				origin * CFrame.new(x, 0.5, maxZ + 0.7),
+				color,
+				Enum.Material.Neon
+			)
+		end
+	end
+	if tier >= 4 and root then
+		Util.particles(root, "sparkle", color, 0.8).Name = "FX_TierSparkle"
+		Util.light(root, color, 12, 1.2).Name = "TierLight"
+	end
+	for _, d in ipairs(folder:GetDescendants()) do
+		if d:IsA("BasePart") then
+			d.CanCollide = false
+			d.CanQuery = false
+			d.CastShadow = false
+		end
+	end
+	folder.Parent = model
+end
+
 -- Setzt den Arm auf einen Winkel (für Animation auf dem Client)
 function CatapultModels.setArmAngle(model: Model, angle: number)
 	local arm = model:FindFirstChild("Arm") :: Model?

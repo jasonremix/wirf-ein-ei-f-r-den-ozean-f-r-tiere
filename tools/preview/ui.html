@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>UI-Vorschau</title>
+<style>
+  @font-face { font-family: Fredoka; src: url(/trailer/node_modules/@fontsource/fredoka-one/files/fredoka-one-latin-400-normal.woff2) format('woff2'); }
+  @font-face { font-family: Gotham; font-weight: 400; src: url(/trailer/node_modules/@fontsource/montserrat/files/montserrat-latin-400-normal.woff2) format('woff2'); }
+  @font-face { font-family: Gotham; font-weight: 500; src: url(/trailer/node_modules/@fontsource/montserrat/files/montserrat-latin-500-normal.woff2) format('woff2'); }
+  @font-face { font-family: Gotham; font-weight: 700; src: url(/trailer/node_modules/@fontsource/montserrat/files/montserrat-latin-700-normal.woff2) format('woff2'); }
+  @font-face { font-family: Gotham; font-weight: 900; src: url(/trailer/node_modules/@fontsource/montserrat/files/montserrat-latin-900-normal.woff2) format('woff2'); }
+  html, body { margin: 0; overflow: hidden; }
+  body { position: relative; background: linear-gradient(#8fd3ff 0%, #c9ecff 48%, #3fb8d8 52%, #2a9fc4 100%); background-size: cover; }
+  .g { position: absolute; box-sizing: border-box; }
+  .inner { position: absolute; box-sizing: border-box; }
+  .txt { position: absolute; inset: 0; display: flex; box-sizing: border-box; overflow: visible; }
+  .tw { position: relative; line-height: 1.12; }
+  .tw > span { display: block; }
+  .tw .stroke { position: absolute; inset: 0; color: transparent; }
+  .tw .stroke * { color: transparent !important; }
+</style>
+</head>
+<body>
+<script type="module" src="ui.js"></script>
+</body>
+</html>

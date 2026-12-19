@@ -417,8 +417,15 @@ end
 if process.args[1] == "--script" then
 	local path = process.args[2]
 	local source = FILES[path] or fs.readFile(if string.sub(path, 1, 1) == "/" then path else ROOT .. path)
-	local env =
-		{ require = customRequire, game = game, ARGS = { table.unpack(process.args, 3) }, writeFile = fs.writeFile }
+	local env = {
+		require = customRequire,
+		game = game,
+		ARGS = { table.unpack(process.args, 3) },
+		writeFile = fs.writeFile,
+		jsonEncode = function(v)
+			return serde.encode("json", v)
+		end,
+	}
 	for k, v in pairs(baseEnv) do
 		env[k] = v
 	end
@@ -462,6 +469,6 @@ print(string.format("\n%d Spec-Dateien, %d bestanden, %d fehlgeschlagen", count,
 for _, f in ipairs(results.failures) do
 	print("\n✗ " .. f.name .. "\n  " .. string.gsub(f.err, "\n", "\n  "))
 end
-if results.failed > 0 then
-	process.exit(1)
-end
+-- Explizit beenden: Die Client-Specs planen echte task.delay-Aufräumarbeiten (Toasts, Banner), die
+-- sonst nach der Auswertung auf bereits zurückgesetzter Test-Oberfläche laufen würden.
+process.exit(if results.failed > 0 then 1 else 0)

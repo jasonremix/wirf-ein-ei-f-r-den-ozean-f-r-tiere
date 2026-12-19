@@ -129,16 +129,34 @@ local function enterVip(player: Player): (boolean, string?)
 	return false, "Lounge nicht gefunden"
 end
 
--- Wer ins Wasser fällt, wird zurück auf die eigene Insel gebracht
+-- Wer ins Wasser fällt, wird zurück auf die eigene Insel gebracht. Im Terrain-Wasser schwimmt
+-- man an der Oberfläche (Wurzel knapp über 0): Wer zwei Takte lang unter SwimLine bleibt, wird
+-- ebenfalls gerettet; wer tiefer als FallLine sinkt (Lava, Wolken, Kosmos), sofort.
+WorldService.SwimLine = 1.5
+WorldService.FallLine = -6
+local swimming: { [Player]: number } = {}
+
 local function rescueLoop()
 	while true do
 		task.wait(1)
 		for _, player in ipairs(Players:GetPlayers()) do
 			local char = player.Character
 			local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
-			if root and root.CFrame.Position.Y < -6 then
+			local y = if root then root.CFrame.Position.Y else math.huge
+			if y < WorldService.SwimLine then
+				swimming[player] = (swimming[player] or 0) + 1
+			else
+				swimming[player] = nil
+			end
+			if y < WorldService.FallLine or (swimming[player] or 0) >= 2 then
+				swimming[player] = nil
 				Reg.IslandService.spawnAtHome(player)
 				Reg.Network.push(player, "Splash", {})
+			end
+		end
+		for player in pairs(swimming) do
+			if player.Parent == nil then
+				swimming[player] = nil
 			end
 		end
 	end

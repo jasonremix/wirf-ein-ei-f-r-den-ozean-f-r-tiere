@@ -12,17 +12,27 @@ local Monetization = require(Config.Monetization)
 local Animals = require(Config.Animals)
 local Worlds = require(Config.Worlds)
 local Formulas = require(script.Parent.Formulas)
+local Collection = require(script.Parent.Collection)
 
 local Stats = {}
+
+-- live: Faktoren des gerade laufenden weltweiten Wetter-/Admin-Events (nil = keins)
+export type Live = { coins: number, luck: number, power: number }
 
 export type Context = {
 	passes: { [string]: boolean },
 	now: number,
 	eventBonus: number,
+	live: Live?,
 }
 
-function Stats.context(passes: { [string]: boolean }?, now: number?, eventBonus: number?): Context
-	return { passes = passes or {}, now = now or os.time(), eventBonus = eventBonus or 0 }
+function Stats.context(passes: { [string]: boolean }?, now: number?, eventBonus: number?, live: Live?): Context
+	return { passes = passes or {}, now = now or os.time(), eventBonus = eventBonus or 0, live = live }
+end
+
+-- Kontext ohne zeitlich begrenzte Wirkungen des Wetters (für feste Belohnungen wie Codes und Käufe)
+function Stats.withoutLive(ctx: Context): Context
+	return { passes = ctx.passes, now = ctx.now, eventBonus = ctx.eventBonus, live = nil }
 end
 
 function Stats.perk(profile: any, perkId: string): number
@@ -35,6 +45,42 @@ function Stats.upgradeLevel(profile: any, upgradeId: string, catapultId: string?
 		return 0
 	end
 	return tonumber(levels[upgradeId]) or 0
+end
+
+-- Summe aller Upgrade-Stufen eines Katapults
+function Stats.upgradeTotal(profile: any, catapultId: string?): number
+	local levels = profile.catapults.levels[catapultId or profile.catapults.equipped]
+	local total = 0
+	if type(levels) == "table" then
+		for _, v in pairs(levels) do
+			total += tonumber(v) or 0
+		end
+	end
+	return total
+end
+
+-- Ausbaustufe (0 = keine) zu einer Upgrade-Summe
+function Stats.upgradeTier(total: number): number
+	local tier = 0
+	for i, t in ipairs(Catapults.UpgradeTiers) do
+		if total >= t.need then
+			tier = i
+		end
+	end
+	return tier
+end
+
+-- Gesamtwirkung eines Upgrades auf einer Stufe als Anteil (0.24 = 24 %), genau wie unten
+-- verrechnet: Nachladen und Luftwiderstand sinken multiplikativ, der Rest steigt linear.
+function Stats.upgradeEffect(upgradeId: string, level: number): number
+	local upg = Catapults.UpgradeById[upgradeId]
+	if not upg then
+		return 0
+	end
+	if upgradeId == "reload" or upgradeId == "aero" then
+		return 1 - (1 - upg.perLevel) ^ level
+	end
+	return level * upg.perLevel
 end
 
 function Stats.boostActive(profile: any, boostId: string, now: number): boolean
@@ -99,10 +145,11 @@ local function rebirthMult(profile: any): number
 	return 1 + profile.rebirths * Progression.Rebirth.CoinBonusPerRebirth
 end
 
--- Gemeinsame Münz-Multiplikatoren (Gamepässe, Boosts, Events, Rebirth, Perk)
+-- Gemeinsame Münz-Multiplikatoren (Gamepässe, Boosts, Events, Rebirth, Perk, Lexikon)
 local function globalCoinMult(profile: any, ctx: Context): number
 	local m = rebirthMult(profile)
 	m *= 1 + Stats.perk(profile, "coins") * Progression.PerkById.coins.perLevel
+	m *= 1 + Collection.bonus(profile) -- komplett gesammelte Welten im Tierlexikon
 	if ctx.passes.doubleCoins then
 		m *= 1 + Monetization.Effects.doubleCoins
 	end
@@ -113,6 +160,9 @@ local function globalCoinMult(profile: any, ctx: Context): number
 		m *= Progression.BoostById.coins.multiplier
 	end
 	m *= 1 + ctx.eventBonus
+	if ctx.live then
+		m *= ctx.live.coins
+	end
 	return m
 end
 
@@ -143,6 +193,9 @@ function Stats.luck(profile: any, ctx: Context): number
 	if Stats.boostActive(profile, "luck", ctx.now) then
 		l *= Progression.BoostById.luck.multiplier
 	end
+	if ctx.live then
+		l *= ctx.live.luck
+	end
 	return l
 end
 
@@ -153,6 +206,9 @@ function Stats.launchSpeed(profile: any, ctx: Context): number
 	s *= 1 + Stats.perk(profile, "power") * Progression.PerkById.power.perLevel
 	if Stats.boostActive(profile, "power", ctx.now) then
 		s *= Progression.BoostById.power.multiplier
+	end
+	if ctx.live then
+		s *= ctx.live.power
 	end
 	return s
 end

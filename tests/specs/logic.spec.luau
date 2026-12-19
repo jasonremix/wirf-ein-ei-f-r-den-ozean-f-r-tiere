@@ -101,6 +101,45 @@ describe("Formeln", function()
 	end)
 end)
 
+describe("Katapult-Upgrades", function()
+	it("angezeigte Wirkung entspricht der Verrechnung", function()
+		local ctx = Stats.context({}, 0, 0)
+		local base = DataSchema.default()
+		local p = DataSchema.default()
+		p.catapults.levels[p.catapults.equipped] = { power = 4, reload = 5, coins = 3, luck = 2 }
+		expect(Stats.launchSpeed(p, ctx) / Stats.launchSpeed(base, ctx)).toBeNear(
+			1 + Stats.upgradeEffect("power", 4),
+			1e-9
+		)
+		expect(Stats.reload(p, ctx) / Stats.reload(base, ctx)).toBeNear(1 - Stats.upgradeEffect("reload", 5), 1e-9)
+		expect(Stats.luck(p, ctx) - Stats.luck(base, ctx)).toBeNear(Stats.upgradeEffect("luck", 2), 1e-9)
+		expect(Stats.drag(p, 1)).toBeNear(Stats.drag(base, 1), 1e-12)
+		p.catapults.levels[p.catapults.equipped].aero = 6
+		expect(Stats.drag(p, 1) / Stats.drag(base, 1)).toBeNear(1 - Stats.upgradeEffect("aero", 6), 1e-9)
+		expect(Stats.upgradeEffect("gibtsnicht", 3)).toBe(0)
+	end)
+	it("Ausbaustufen nach der Summe aller Upgrades", function()
+		local p = DataSchema.default()
+		expect(Stats.upgradeTotal(p)).toBe(0)
+		expect(Stats.upgradeTier(0)).toBe(0)
+		expect(Stats.upgradeTier(9)).toBe(0)
+		expect(Stats.upgradeTier(10)).toBe(1)
+		expect(Stats.upgradeTier(59)).toBe(2)
+		expect(Stats.upgradeTier(60)).toBe(3)
+		expect(Stats.upgradeTier(110)).toBe(4)
+		p.catapults.levels[p.catapults.equipped] = { power = 7, luck = 5 }
+		expect(Stats.upgradeTotal(p)).toBe(12)
+		expect(Stats.upgradeTier(Stats.upgradeTotal(p))).toBe(1)
+		-- die höchste Stufe ist mit allen Upgrades auf Maximum erreichbar
+		local Catapults = require(Shared.Config.Catapults)
+		local max = 0
+		for _, u in ipairs(Catapults.Upgrades) do
+			max += u.maxLevel
+		end
+		expect(Stats.upgradeTier(max)).toBe(#Catapults.UpgradeTiers)
+	end)
+end)
+
 describe("Formatierung", function()
 	it("formatiert Zahlen", function()
 		expect(Format.number(0)).toBe("0")
@@ -109,11 +148,29 @@ describe("Formatierung", function()
 		expect(Format.number(2500000)).toBe("2,50M")
 		expect(Format.number(0 / 0)).toBe("0")
 	end)
+	it("schreibt Seltenheiten mit Umlauten groß", function()
+		expect(Format.upper("Legendär")).toBe("LEGENDÄR")
+		expect(Format.upper("Göttlich")).toBe("GÖTTLICH")
+		expect(Format.upper("Über")).toBe("ÜBER")
+	end)
 	it("formatiert Distanzen und Zeiten", function()
 		expect(Format.distance(12.34)).toBe("12,3 m")
 		expect(Format.distance(1500)).toBe("1,50 km")
 		expect(Format.time(65)).toBe("1m 05s")
 		expect(Format.time(3700)).toBe("1h 01m")
+	end)
+	it("formatiert Glücks-Multiplikatoren", function()
+		expect(Format.multiplier(1)).toBe("×1")
+		expect(Format.multiplier(1.347)).toBe("×1,35")
+		expect(Format.multiplier(1.5)).toBe("×1,5")
+		expect(Format.multiplier(2.004)).toBe("×2")
+		expect(Format.multiplier(12.46)).toBe("×12,5")
+		expect(Format.multiplier(40)).toBe("×40")
+		expect(Format.multiplier(100)).toBe("×100")
+		expect(Format.multiplier(250.4)).toBe("×250")
+		expect(Format.multiplier(12500)).toBe("×12,5K")
+		expect(Format.multiplier(0 / 0)).toBe("×1")
+		expect(Format.multiplier(-3)).toBe("×1")
 	end)
 end)
 
@@ -175,6 +232,43 @@ describe("Layout", function()
 	it("Inseln überlappen sich nicht", function()
 		local maxSize = Grid.islandSize(7)
 		expect(GameConfig.PlotSpacing).toBeGreaterThan(maxSize + 8)
+		-- Reihen: Katapultdeck einer Reihe bleibt hinter dem Steg der Reihe davor
+		local deckFront = maxSize / 2 + Layout.CatapultGap + Layout.DeckSize / 2
+		expect(GameConfig.RowSpacing - Layout.BoardwalkBehind - Layout.BoardwalkWidth / 2).toBeGreaterThan(deckFront)
+	end)
+	it("200 Plätze pro Welt, jeder genau einmal, von der Mitte aus vergeben", function()
+		expect(GameConfig.MaxPlots).toBe(200)
+		local seen = {}
+		for plot = 1, GameConfig.MaxPlots do
+			local col, row = Layout.plotSlot(plot)
+			expect(col >= 0 and col < Layout.Columns).toBeTruthy()
+			expect(row >= 0 and row < Layout.Rows).toBeTruthy()
+			local key = col .. ":" .. row
+			expect(seen[key]).toBe(nil)
+			seen[key] = true
+		end
+		-- die ersten Plätze liegen vorne an der Küste, mittig
+		local x1, _, z1 = Layout.plotCenter(1, 1)
+		local ox, _, oz = Layout.zoneOrigin(1)
+		expect(math.abs(x1 - ox)).toBeLessThan(GameConfig.PlotSpacing)
+		expect(z1).toBe(oz)
+		local _, rowLast = Layout.plotSlot(GameConfig.MaxPlots)
+		expect(rowLast).toBe(Layout.Rows - 1)
+		-- alle Plätze gehören zur richtigen Welt
+		for w = 1, 6 do
+			for _, plot in ipairs({ 1, 25, 26, 200 }) do
+				expect(Layout.worldIndexAt((Layout.plotCenter(w, plot)))).toBe(w)
+			end
+		end
+	end)
+	it("Wurfweite zählt ab der Küste, auch aus hinteren Reihen", function()
+		local ox, _, oz = Layout.zoneOrigin(2)
+		local front = Layout.landingZ(ox, oz + 20, 300)
+		local back = Layout.landingZ(ox, oz + Layout.BackRowZ + 20, 300)
+		expect(front).toBe(oz + Layout.CoastZ + 300)
+		expect(back).toBe(front)
+		-- sehr kurze Würfe landen nie hinter dem Katapult
+		expect(Layout.landingZ(ox, oz + 55, 0)).toBe(oz + 67)
 	end)
 end)
 
@@ -262,5 +356,186 @@ describe("Werte", function()
 		d.pets.p1 = { id = "trop_krabbe", evo = 0, equipped = true }
 		local ctx = Stats.context({}, 0, 0)
 		expect(Stats.throwCoinMultiplier(d, ctx)).toBeGreaterThan(1)
+	end)
+end)
+
+describe("Weltweites Wetter", function()
+	local LiveEvents = require(Shared.Config.LiveEvents)
+	local LiveSchedule = require(Shared.Logic.LiveSchedule)
+	local S = LiveEvents.Schedule
+
+	it("Zufall des Zeitplans ist gleichverteilt und reproduzierbar", function()
+		local sum, n = 0, 4000
+		for slot = 0, n - 1 do
+			local r = LiveSchedule.rand(slot, 1)
+			expect(r >= 0 and r < 1).toBeTruthy()
+			expect(LiveSchedule.rand(slot, 1)).toBe(r)
+			sum += r
+		end
+		expect(sum / n).toBeNear(0.5, 0.03)
+		expect(LiveSchedule.rand(5, 1) ~= LiveSchedule.rand(5, 2)).toBeTruthy()
+		expect(LiveSchedule.rand(5, 1) ~= LiveSchedule.rand(6, 1)).toBeTruthy()
+	end)
+
+	it("Events liegen vollständig in ihrem Zeitfenster und überlappen nie", function()
+		local lastEnd = -math.huge
+		for slot = 0, 24 * 60 do
+			local e, startsAt, endsAt = LiveSchedule.slotEvent(slot)
+			if e then
+				local slotStart = S.Epoch + slot * S.SlotLength
+				expect(startsAt >= slotStart).toBeTruthy()
+				expect(endsAt <= slotStart + S.SlotLength - S.Gap).toBeTruthy()
+				expect(endsAt - startsAt).toBe(e.duration)
+				expect(startsAt % 60).toBe(0)
+				expect(startsAt >= lastEnd).toBeTruthy()
+				lastEnd = endsAt
+				-- activeAt findet genau dieses Event innerhalb, aber nicht davor/danach
+				expect(LiveSchedule.activeAt(startsAt)).toBe(e)
+				expect(LiveSchedule.activeAt(endsAt - 1)).toBe(e)
+				expect(LiveSchedule.activeAt(endsAt)).toBe(nil)
+				expect(LiveSchedule.activeAt(startsAt - 1)).toBe(nil)
+			end
+		end
+	end)
+
+	it("Häufigkeit: etwa 60 % der Stunden, Galaxie selten, Goldrausch nie automatisch", function()
+		local counts, total, slots = {}, 0, 24 * 90
+		for slot = 0, slots - 1 do
+			local e = LiveSchedule.slotEvent(slot)
+			if e then
+				counts[e.id] = (counts[e.id] or 0) + 1
+				total += 1
+			end
+		end
+		print(string.format("  90 Tage: %d Events (%.1f pro Tag)", total, total / 90))
+		for _, e in ipairs(LiveEvents.List) do
+			print(string.format("    %-12s %4d  (%.2f pro Tag)", e.id, counts[e.id] or 0, (counts[e.id] or 0) / 90))
+		end
+		expect(total / slots).toBeNear(S.Chance, 0.05)
+		expect(counts.goldrausch).toBe(nil)
+		local galaxyShare = (counts.galaxie or 0) / total
+		expect(galaxyShare > 0.02 and galaxyShare < 0.11).toBeTruthy()
+		expect((counts.regen or 0) > (counts.galaxie or 0)).toBeTruthy()
+	end)
+
+	it("nextAfter findet das nächste Event in der Zukunft", function()
+		local now = S.Epoch + 12345
+		local e, startsAt = LiveSchedule.nextAfter(now)
+		expect(e ~= nil).toBeTruthy()
+		expect(startsAt > now).toBeTruthy()
+		for t = now + 1, startsAt - 1, 60 do
+			local a, aStart = LiveSchedule.activeAt(t)
+			expect(a == nil or aStart <= now).toBeTruthy()
+		end
+	end)
+
+	it("Wetter-Faktoren wirken auf Münzen, Glück und Wurfkraft", function()
+		local d = DataSchema.default()
+		d.island.items.s1 = { kind = "building", id = "station", x = 0, z = 0, level = 1 }
+		d.pets.p1 = { id = "trop_krabbe", evo = 0, station = "s1" }
+		local base = Stats.context({}, 1000, 0)
+		local rain = Stats.context({}, 1000, 0, LiveSchedule.multipliers(LiveEvents.ById.regen))
+		local galaxy = Stats.context({}, 1000, 0, LiveSchedule.multipliers(LiveEvents.ById.galaxie))
+		local storm = Stats.context({}, 1000, 0, LiveSchedule.multipliers(LiveEvents.ById.sturm))
+		expect(Stats.throwCoinMultiplier(d, rain)).toBeNear(3 * Stats.throwCoinMultiplier(d, base), 1e-9)
+		expect(Stats.incomePerSecond(d, rain)).toBeNear(3 * Stats.incomePerSecond(d, base), 1e-9)
+		expect(Stats.luck(d, galaxy)).toBeNear(100 * Stats.luck(d, base), 1e-9)
+		expect(Stats.luck(d, rain)).toBe(Stats.luck(d, base))
+		expect(Stats.launchSpeed(d, storm)).toBeNear(1.25 * Stats.launchSpeed(d, base), 1e-9)
+		-- ohne Wetter (für Codes/Käufe)
+		expect(Stats.incomePerSecond(d, Stats.withoutLive(rain))).toBe(Stats.incomePerSecond(d, base))
+		expect(LiveSchedule.multipliers(nil)).toBe(nil)
+	end)
+end)
+
+describe("Abzeichen-Regeln", function()
+	local BadgeRules = require(Shared.Logic.BadgeRules)
+	local Badges = require(Shared.Config.Badges)
+	local Animals = require(Shared.Config.Animals)
+	local B = Badges.ByKey
+
+	local function keys(list)
+		local out = {}
+		for _, b in ipairs(list) do
+			table.insert(out, b.key)
+		end
+		table.sort(out)
+		return table.concat(out, ",")
+	end
+
+	local function firstOf(rarity)
+		for _, a in ipairs(Animals.List) do
+			if a.rarity == rarity then
+				return a.id
+			end
+		end
+		error("keine Art mit Seltenheit " .. rarity)
+	end
+
+	it("liest Fortschritt aus dem Profil und meldet fällige Abzeichen", function()
+		local p = DataSchema.default()
+		-- "Willkommen!" ist mit jedem geladenen Spielstand fällig, alles andere noch nicht
+		expect(keys(BadgeRules.due(p))).toBe("welcome")
+		expect(BadgeRules.met(B.welcome, p)).toBe(true)
+		expect(BadgeRules.fraction(B.welcome, p)).toBe(1)
+		expect(BadgeRules.progressText(B.welcome, p)).toBe("Beim ersten Besuch")
+		p.badges.welcome = true
+		expect(keys(BadgeRules.due(p))).toBe("")
+		expect(BadgeRules.progressText(B.firstThrow, p)).toBe("0 / 1 Wurf")
+		expect(BadgeRules.progressText(B.kilometer, p)).toBe("0,0 m / 1,00 km")
+		expect(BadgeRules.progressText(B.legendary, p)).toBe("Noch kein Tier gefunden")
+		expect(BadgeRules.progressText(B.collector, p)).toBe("0 / 25 Arten")
+		expect(BadgeRules.progressText(B.rebirth, p)).toBe("0 / 1 Wiedergeburt")
+
+		p.stats.throws = 3
+		p.stats.bestDistance = 412.34
+		p.discovered[firstOf("epic")] = true
+		p.discovered[firstOf("common")] = true
+		expect(keys(BadgeRules.due(p))).toBe("firstThrow")
+		expect(BadgeRules.progressText(B.firstThrow, p)).toBe("1 / 1 Wurf")
+		expect(BadgeRules.progressText(B.kilometer, p)).toBe("412,3 m / 1,00 km")
+		expect(math.abs(BadgeRules.fraction(B.kilometer, p) - 0.41234) < 1e-9).toBeTruthy()
+		expect(BadgeRules.progressText(B.legendary, p)).toBe("Bisher seltenstes: Episch")
+		expect(BadgeRules.progressText(B.collector, p)).toBe("2 / 25 Arten")
+		expect(BadgeRules.fraction(B.collector, p)).toBe(2 / 25)
+
+		-- ab Legendär zählt, auch noch seltenere Arten
+		p.discovered[firstOf("mythic")] = true
+		expect(BadgeRules.met(B.legendary, p)).toBe(true)
+		expect(BadgeRules.progressText(B.legendary, p)).toBe("Gefunden: Mythisch")
+		p.stats.bestDistance = 1000
+		p.rebirths = 1
+		expect(keys(BadgeRules.due(p))).toBe("firstThrow,kilometer,legendary,rebirth")
+		expect(BadgeRules.progressText(B.kilometer, p)).toBe("1,00 km / 1,00 km")
+
+		-- schon vergebene Abzeichen sind nicht mehr fällig
+		p.badges.firstThrow = true
+		p.badges.rebirth = true
+		expect(keys(BadgeRules.due(p))).toBe("kilometer,legendary")
+		expect(BadgeRules.owned(p, "firstThrow")).toBe(true)
+		expect(BadgeRules.owned(p, "kilometer")).toBe(false)
+	end)
+
+	it("zählt Tierarten wie das Lexikon und übersteht kaputte Daten", function()
+		local p = DataSchema.default()
+		for i = 1, 25 do
+			p.discovered[Animals.List[i].id] = true
+		end
+		p.discovered.gibt_es_nicht = true
+		p.discovered[Animals.List[30].id] = false
+		expect(BadgeRules.species(p)).toBe(25)
+		expect(BadgeRules.met(B.collector, p)).toBe(true)
+		expect(BadgeRules.progressText(B.collector, p)).toBe("25 / 25 Arten")
+
+		local broken = { stats = "kaputt", discovered = 7, rebirths = 0 / 0, badges = "x" }
+		for _, b in ipairs(Badges.List) do
+			-- nur "Willkommen!" gilt trotzdem: Der Spieler ist ja da
+			local joined = b.rule.kind == "joined"
+			expect(BadgeRules.met(b, broken)).toBe(joined)
+			expect(BadgeRules.fraction(b, broken)).toBe(if joined then 1 else 0)
+			expect(type(BadgeRules.progressText(b, broken))).toBe("string")
+		end
+		expect(keys(BadgeRules.due(broken))).toBe("welcome")
+		expect(BadgeRules.owned(broken, "firstThrow")).toBe(false)
 	end)
 end)

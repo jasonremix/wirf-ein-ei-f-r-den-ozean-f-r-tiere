@@ -272,10 +272,21 @@ for _, u in ipairs(upgrades) do
 	upgradeById[u.id] = u
 end
 
+-- Ausbaustufen nach der Summe aller Upgrades des Katapults: am Modell (Fahnen, Edelsteine,
+-- Funkeln) und am Schild sichtbar
+export type UpgradeTier = { need: number, name: string, color: string }
+local upgradeTiers: { UpgradeTier } = {
+	{ need = 10, name = "Bronze", color = "#D08A4A" },
+	{ need = 30, name = "Silber", color = "#DDE6EE" },
+	{ need = 60, name = "Gold", color = "#FFC83D" },
+	{ need = 100, name = "Diamant", color = "#7FE8FF" },
+}
+
 return {
 	List = catapults,
 	ById = byId,
 	Upgrades = upgrades,
 	UpgradeById = upgradeById,
+	UpgradeTiers = upgradeTiers,
 	Default = "cat_holz",
 }

@@ -177,6 +177,16 @@ describe("Oberfläche", function()
 		full.stats.throws = 10
 		full.catapults.levels = { cat_holz = { power = 2 } }
 		expect(string.sub(Goals.next(full).id, 1, 5)).toBe("world")
+		-- erreichte Lexikon-Stufe geht vor dem nächsten Weltziel
+		local Collection = require(Shared.Logic.Collection)
+		for i = 1, 3 do
+			full.discovered[Collection.animalsOf("tropical")[i].id] = true
+		end
+		local g = Goals.next(full)
+		expect(g.id).toBe("index")
+		expect(g.panel).toBe("index")
+		full.collection.tropical = 1
+		expect(string.sub(Goals.next(full).id, 1, 5)).toBe("world")
 	end)
 end)
 
@@ -185,6 +195,8 @@ describe("Menüs", function()
 	local PANEL_MODULES = {
 		"Eggs",
 		"Pets",
+		"Index",
+		"Badges",
 		"Upgrades",
 		"Island",
 		"Worlds",
@@ -196,8 +208,22 @@ describe("Menüs", function()
 		"Trade",
 		"Leaderboards",
 		"Settings",
+		"Codes",
+		"Admin",
 	}
 	local mods = {}
+	responders.RedeemCode = function(code)
+		return { ok = true, data = { code = string.upper(code), text = "+100 💎", gems = 100 } }
+	end
+	responders.AdminLiveEvent = function(action, id, seconds)
+		if action == "stop" then
+			return { ok = true, data = nil }
+		end
+		return {
+			ok = true,
+			data = { id = id, startsAt = os.time(), endsAt = os.time() + (seconds or 600), admin = true },
+		}
+	end
 	responders.WorldInfo = function()
 		return {
 			ok = true,
@@ -396,6 +422,182 @@ describe("Menüs", function()
 		expectNoErrors()
 	end)
 
+	it("Tierlexikon: Schattenrisse, Fortschritt, Abholen und Abzeichen", function()
+		local Kit = require(Client.UI.Kit)
+		local HUD = require(Client.UI.HUD)
+		local Collection = require(Shared.Logic.Collection)
+		local data = sampleProfile()
+		local tropical = Collection.animalsOf("tropical")
+		for i = 1, 3 do
+			data.discovered[tropical[i].id] = true
+		end
+		Net.dispatch("DataFull", data)
+		expect(HUD.refs.indexBadge.Visible).toBe(true)
+		expect(HUD.refs.moreBadge.Visible).toBe(true)
+		responders.ClaimCollection = function(world)
+			return { ok = true, data = { world = world, tier = 1, gems = 10, coinBonus = 0, found = 3, total = 11 } }
+		end
+		Panels.open("index")
+		Panels.flushNow()
+		local w = Panels.window("index")
+		local grid = w:FindFirstChild("Grid", true)
+		local cards, unknown = 0, 0
+		for _, c in ipairs(grid:GetChildren()) do
+			if string.sub(c.Name, 1, 7) == "Animal_" then
+				cards += 1
+				if c:FindFirstChild("Unknown") then
+					unknown += 1
+				end
+			end
+		end
+		expect(cards).toBe(11)
+		expect(unknown).toBe(8)
+		expect(w:FindFirstChild("Tab_tropical", true).Text).toBe("🌴 3/11")
+		local claim = w:FindFirstChild("Claim", true)
+		expect(Kit.isEnabled(claim)).toBe(true)
+		expect(string.find(claim.Text, "Abholen", 1, true) ~= nil).toBeTruthy()
+		H.click(claim)
+		expect(lastRequest("ClaimCollection").args[1]).toBe("tropical")
+		-- Server bestätigt: Stufe 1 abgeholt -> Abzeichen weg, nächste Stufe braucht 6 Arten
+		Net.dispatch("Data", { collection = { tropical = 1 } })
+		Panels.flushNow()
+		expect(HUD.refs.indexBadge.Visible).toBe(false)
+		expect(Kit.isEnabled(claim)).toBe(false)
+		expect(string.find(claim.Text, "Noch 3 Arten", 1, true) ~= nil).toBeTruthy()
+		expect(w:FindFirstChild("Tier1", true).Text).toBe("✓")
+		-- Event-Reiter: nur Anzeige, keine Belohnungen
+		Panels.open("index", { world = "event" })
+		Panels.flushNow()
+		expect(claim.Visible).toBe(false)
+		expect(w:FindFirstChild("Tier1", true).Visible).toBe(false)
+		Panels.close()
+		expectNoErrors()
+	end)
+
+	it("Abzeichen: Fortschritt je Abzeichen, erhaltene abgehakt, Feier beim Erhalt", function()
+		local Kit = require(Client.UI.Kit)
+		local Notify = require(Client.UI.Notify)
+		local Animals = require(Shared.Config.Animals)
+		local data = sampleProfile()
+		data.stats.throws = 7
+		data.stats.bestDistance = 412.34
+		data.rebirths = 0
+		data.discovered = {}
+		for i = 1, 3 do
+			data.discovered[Animals.List[i].id] = true
+		end
+		data.badges = { welcome = true, firstThrow = true }
+		Net.dispatch("DataFull", data)
+		Panels.open("badges")
+		Panels.flushNow()
+		local w = Panels.window("badges")
+		expect(w:FindFirstChild("Summary", true).Text).toBe("🏅 2 von 6 Abzeichen")
+		local rows = 0
+		for _, c in ipairs(w:FindFirstChild("List", true):GetChildren()) do
+			if string.sub(c.Name, 1, 6) == "Badge_" then
+				rows += 1
+			end
+		end
+		expect(rows).toBe(6)
+		local function row(key)
+			return w:FindFirstChild("Badge_" .. key, true)
+		end
+		-- "Willkommen!" steht oben, mit dem Roblox-Symbol und abgehakt
+		expect(row("welcome").LayoutOrder).toBe(1)
+		expect(row("welcome"):FindFirstChild("Name").Text).toBe("Willkommen!")
+		local art = row("welcome"):FindFirstChild("Medal"):FindFirstChild("Art")
+		expect(art.ClassName).toBe("ImageLabel")
+		expect(art.Image).toBe("rbxassetid://120465386074577")
+		expect(art.ImageTransparency).toBe(0)
+		expect(row("welcome"):FindFirstChild("Done").Visible).toBe(true)
+		-- erhalten: abgehakt statt Balken
+		expect(row("firstThrow"):FindFirstChild("Done").Visible).toBe(true)
+		expect(row("firstThrow"):FindFirstChild("Bar").Visible).toBe(false)
+		-- offen: Balken mit Fortschritt
+		local bar = row("kilometer"):FindFirstChild("Bar")
+		expect(bar.Visible).toBe(true)
+		expect(bar:FindFirstChild("Text").Text).toBe("412,3 m / 1,00 km")
+		expect(row("collector"):FindFirstChild("Bar"):FindFirstChild("Text").Text).toBe("3 / 25 Arten")
+		expect(row("legendary"):FindFirstChild("Name").Text).toBe("Legendärer Fund")
+		-- Bedingung erfüllt, Roblox hat noch nicht bestätigt
+		Net.dispatch("Data", { rebirths = 1 })
+		Panels.flushNow()
+		expect(row("rebirth"):FindFirstChild("Bar"):FindFirstChild("Text").Text).toBe("⏳ Wird vergeben …")
+		expect(row("rebirth"):FindFirstChild("Go").Visible).toBe(false)
+		-- offene Abzeichen führen zum nächsten Schritt
+		expect(row("kilometer"):FindFirstChild("Go").Text).toBe("🏹 Zur Werkstatt")
+		H.click(row("collector"):FindFirstChild("Go"))
+		Panels.flushNow()
+		expect(Panels.current()).toBe("index")
+		Panels.open("badges")
+		Panels.flushNow()
+		-- Server meldet die Vergabe: Feier und Haken
+		local realAnnounce = Notify.announce
+		local announced = nil
+		Notify.announce = function(text, color, rarity)
+			announced = { text = text, color = color }
+			return realAnnounce(text, color, rarity)
+		end
+		local toasts = H.playerGui:FindFirstChild("WirfEinEi_Toasts")
+		local before = #toasts:GetDescendants()
+		Net.dispatch("Badge", { key = "rebirth" })
+		Notify.announce = realAnnounce
+		Net.dispatch("Data", { badges = { welcome = true, firstThrow = true, rebirth = true } })
+		Panels.flushNow()
+		expect(row("rebirth"):FindFirstChild("Done").Visible).toBe(true)
+		expect(w:FindFirstChild("Summary", true).Text).toBe("🏅 3 von 6 Abzeichen")
+		expect(announced.text).toBe("🏅 Abzeichen erhalten: Wiedergeburt!")
+		expect(announced.color).toBe("#C04BE0")
+		expect(#toasts:GetDescendants() > before + 20).toBeTruthy() -- Konfetti
+		-- unbekannte Abzeichen und kaputte Meldungen werden ignoriert
+		Net.dispatch("Badge", { key = "gibtsnicht" })
+		Net.dispatch("Badge", "kaputt")
+		-- im Zusatzmenü erreichbar
+		local HUD = require(Client.UI.HUD)
+		expect(HUD.refs.menu.badges ~= nil).toBeTruthy()
+		expect(Kit.isEnabled ~= nil).toBeTruthy()
+		Panels.close()
+		Notify.closeAll()
+		expectNoErrors()
+	end)
+
+	it("Werkstatt zeigt jetzt ➜ nächste Stufe und feiert Käufe", function()
+		local Up = mods.Upgrades
+		expect(Up.effectText("power", 4, false)).toBe('+24 % ➜ <font color="#2E9E3A"><b>+30 %</b></font> Abwurf')
+		expect(Up.effectText("reload", 2, false)).toBe(
+			'-5,9 % ➜ <font color="#2E9E3A"><b>-8,7 %</b></font> Nachladezeit'
+		)
+		expect(Up.effectText("coins", 25, true)).toBe("<b>+200 %</b> Wurfmünzen  •  Maximum!")
+		expect(Up.tierText(0)).toBe("⭐ Ohne Stufe • 0 / 10 bis Bronze")
+		expect(Up.tierText(37)).toBe("⭐ Silber • 37 / 60 bis Gold")
+		expect(Up.tierText(110)).toBe("⭐ Diamant • voll ausgebaut!")
+		local data = sampleProfile()
+		data.catapults.levels = { cat_holz = { power = 9 } }
+		Net.dispatch("DataFull", data)
+		responders.BuyUpgrade = function()
+			return { ok = true, data = { level = 10, cost = 100 } }
+		end
+		local Fx = require(Client.UI.Fx)
+		local fired = nil
+		local conn = Fx.upgraded:Connect(function(id, level, tier)
+			fired = { id = id, level = level, tier = tier }
+		end)
+		Panels.open("upgrades")
+		Panels.flushNow()
+		local w = Panels.window("upgrades")
+		local card = w:FindFirstChild("Upg_power", true)
+		expect(string.find(card.Effect.Text, "+54 %", 1, true) ~= nil).toBeTruthy()
+		H.click(card:FindFirstChild("Buy"))
+		expect(lastRequest("BuyUpgrade").args[1]).toBe("power")
+		-- 9 -> 10 Upgrades: erste Ausbaustufe erreicht
+		expect(fired.id).toBe("power")
+		expect(fired.level).toBe(10)
+		expect(fired.tier).toBe(1)
+		conn:Disconnect()
+		Panels.close()
+		expectNoErrors()
+	end)
+
 	it("Ei-Wahrscheinlichkeiten stimmen mit dem Server überein", function()
 		local EggActions = require(game:GetService("ServerScriptService").Server.Domain.EggActions)
 		local Eggs = require(Shared.Config.Eggs)
@@ -455,6 +657,12 @@ describe("Controller", function()
 		local preview = H.workspace:FindFirstChild("TrajectoryPreview")
 		expect(preview ~= nil).toBeTruthy()
 		expect(#preview:GetChildren()).toBe(22)
+		-- gekauftes Upgrade: Lichtring am eigenen Katapult, der sich selbst wieder abräumt
+		require(Client.UI.Fx).upgraded:Fire("power", 10, 1)
+		local effects = H.workspace:FindFirstChild("ThrowEffects")
+		expect(effects ~= nil and effects:FindFirstChild("UpgradeRing") ~= nil).toBeTruthy()
+		step(2.6)
+		expect(effects:FindFirstChild("UpgradeRing")).toBe(nil)
 		expectNoErrors()
 	end)
 
@@ -478,7 +686,8 @@ describe("Controller", function()
 					levelUps = 0,
 					record = true,
 					previousBest = 50,
-					hatch = { animal = "trop_phoenix", rarity = "divine", uid = "p77" },
+					hatch = { animal = "trop_phoenix", rarity = "divine", uid = "p77", new = true },
+					luck = 12.5,
 					egg = "egg_kokos",
 					world = "tropical",
 					studs = 380,
@@ -500,6 +709,15 @@ describe("Controller", function()
 		expect(Catapult.state).toBe("charging")
 		expect(H.workspace.ThrowEffects:FindFirstChild("LoadedEgg_42") ~= nil).toBeTruthy()
 		step(0.8)
+		-- Glücks-Multiplikator: Basisglück × Weitenbonus der vorhergesagten Weite
+		local luckLabel = H.playerGui:FindFirstChild("ThrowPanel", true):FindFirstChild("Luck", true)
+		local Formulas = require(Shared.Logic.Formulas)
+		local Stats = require(Shared.Logic.Stats)
+		local Format = require(Shared.Logic.Format)
+		local power = Formulas.meterValue(Catapult.chargeElapsed)
+		local expectLuck = Stats.luck(State.data, State.statsCtx()) * Formulas.distanceLuck(Catapult.predict(power))
+		expect(luckLabel.Text).toBe("🍀 " .. Format.multiplier(expectLuck))
+		expect(expectLuck > 1).toBeTruthy()
 		Catapult.press()
 		local req = lastRequest("ThrowRelease")
 		expect(req.args[1]).toBe(44)
@@ -507,15 +725,134 @@ describe("Controller", function()
 		expect(Catapult.state).toBe("reload")
 		expect(Catapult.flights).toBe(1)
 		expect(Catapult.wind).toBe(-0.2)
-		step(1)
+		-- Abschuss: Staub und Funken am Katapult, kurzer Sichtfeld-Impuls
+		local function hasLight(m)
+			for _, d in ipairs(m:GetDescendants()) do
+				if d:IsA("PointLight") then
+					return true
+				end
+			end
+			return false
+		end
+		local launch = H.workspace.ThrowEffects:FindFirstChild("LaunchFx")
+		expect(launch ~= nil).toBeTruthy()
+		expect(#launch:GetChildren()).toBe(2)
+		local flying = H.workspace.ThrowEffects:FindFirstChild("FlyingEgg")
+		expect(hasLight(flying)).toBe(false)
+		local fov0 = H.camera.FieldOfView
+		step(0.2)
+		expect(H.camera.FieldOfView > fov0 + 3).toBeTruthy()
+		step(0.8)
+		expect(H.camera.FieldOfView).toBe(fov0)
 		expect(H.camera.CameraType).toBe(Enum.CameraType.Scriptable)
-		step(1.2)
-		expect(landed ~= nil).toBeTruthy()
+		-- Zweite Flughälfte: Das göttliche Ei kündigt sich mit Leuchten an
+		step(0.1)
+		expect(hasLight(flying)).toBe(true)
+		step(1.1)
+		expect(H.workspace.ThrowEffects:FindFirstChild("LaunchFx")).toBe(nil)
+		-- Gelandet: Das Ei schwimmt auf dem Wasser und brütet (das Tier ist noch nicht da)
 		expect(Catapult.flights).toBe(0)
+		local fxf = H.workspace.ThrowEffects
+		local hatchEgg = fxf:FindFirstChild("HatchEgg", true)
+		expect(hatchEgg ~= nil).toBeTruthy()
+		expect(landed).toBe(nil)
+		expect(fxf:FindFirstChild("HatchAnimal", true)).toBe(nil)
+		-- Göttlich: Lichtsäule und leuchtende Risse
+		expect(fxf:FindFirstChild("Beam", true) ~= nil).toBeTruthy()
+		-- Münzflug mitschneiden (die Bildschirmlage gibt es im Test nicht)
+		local Fx = require(Client.UI.Fx)
+		local realFly = Fx.fly
+		local flown = nil
+		Fx.fly = function(icon, from, target, n)
+			flown = { icon = icon, from = from, target = target, n = n }
+			return realFly(icon, from, target, n)
+		end
+		step(2.4)
+		-- Aufgeplatzt: Tier steht in der Schale, Namensschild mit NEU! und Wurfglück
+		expect(landed ~= nil).toBeTruthy()
+		-- Die Wurfmünzen fliegen vom „+120 🪙“-Schriftzug zur Münzanzeige
+		Fx.fly = realFly
+		expect(flown ~= nil).toBeTruthy()
+		expect(flown.icon).toBe("🪙")
+		expect(flown.from.Name).toBe("Float")
+		expect(flown.target).toBe(Fx.targets.coins)
+		expect(flown.n).toBe(2)
+		expect(hatchEgg.Parent).toBe(nil)
+		local animal = fxf:FindFirstChild("HatchAnimal", true)
+		expect(animal ~= nil).toBeTruthy()
+		expect(fxf:FindFirstChild("HatchShell", true) ~= nil).toBeTruthy()
+		local tag = fxf:FindFirstChild("HatchTag", true)
+		expect(tag ~= nil).toBeTruthy()
+		expect(string.find(tag.Rarity.Text, "NEU!", 1, true) ~= nil).toBeTruthy()
+		expect(tag.Luck.Text).toBe("🍀 ×12,5 Glück")
+		-- Neue Art: große Enthüllung mit NEU!, Einkommen und Glück; Tippen überspringt
+		local reveal = H.playerGui:FindFirstChild("WirfEinEi_Popups"):FindFirstChild("Reveal", true)
+		expect(reveal ~= nil).toBeTruthy()
+		expect(reveal:FindFirstChild("New", true) ~= nil).toBeTruthy()
+		expect(reveal:FindFirstChild("Name", true).Text).toBe("Sonnen-Phönix")
+		local statsText = reveal:FindFirstChild("Stats", true).Text
+		expect(string.find(statsText, "/s", 1, true) ~= nil).toBeTruthy()
+		expect(string.find(statsText, "×12,5 Glück", 1, true) ~= nil).toBeTruthy()
+		expect(#reveal:GetChildren() > 20).toBeTruthy() -- Konfetti
+		local card = nil -- neueste Schlüpf-Karte
+		for _, c in ipairs(H.playerGui:FindFirstChild("HatchHolder", true):GetChildren()) do
+			if c.Name == "HatchCard" and (card == nil or c.LayoutOrder > card.LayoutOrder) then
+				card = c
+			end
+		end
+		expect(string.find(card:FindFirstChild("Rarity", true).Text, "NEU!", 1, true) ~= nil).toBeTruthy()
+		expect(card:FindFirstChild("Luck", true).Text).toBe("🍀 ×12,5 Glück")
+		H.click(reveal)
+		expect(reveal.Parent).toBe(nil)
+		expect(Notify.revealOpen()).toBe(false)
+		-- Das Tier steht über dem Wasser
+		step(0.8)
+		expect(animal:GetPivot().Position.Y > 0).toBeTruthy()
 		step(3)
 		expect(Catapult.state).toBe("idle")
 		expect(H.camera.CameraType).toBe(Enum.CameraType.Custom)
+		step(2)
+		expect(fxf:FindFirstChild("Hatch")).toBe(nil)
+		-- Alle Kamera-Impulse sind abgeklungen: Sichtfeld wieder wie vorher
+		expect(H.camera.FieldOfView).toBe(fov0)
 		Notify.closeAll()
+		expectNoErrors()
+	end)
+
+	it("Wurf-Effekte: fremde Abschüsse sparsamer, Wackeln je Seltenheit", function()
+		local cat = island:FindFirstChild("Catapult")
+		local fxf = H.workspace.ThrowEffects
+		Catapult.launchFx(cat, false)
+		local launch = fxf:FindFirstChild("LaunchFx")
+		expect(launch ~= nil).toBeTruthy()
+		-- nur Staub, keine Funken
+		expect(#launch:GetChildren()).toBe(1)
+		step(1.7)
+		expect(fxf:FindFirstChild("LaunchFx")).toBe(nil)
+		-- "Wenig Grafik": fremde Abschüsse ganz ohne Effekt, der eigene nur mit Staub
+		State.data.settings.lowGraphics = true
+		Catapult.launchFx(cat, false)
+		expect(fxf:FindFirstChild("LaunchFx")).toBe(nil)
+		Catapult.launchFx(cat, true)
+		expect(#fxf:FindFirstChild("LaunchFx"):GetChildren()).toBe(1)
+		State.data.settings.lowGraphics = false
+		step(1.7)
+		expect(fxf:FindFirstChild("LaunchFx")).toBe(nil)
+		-- Kamera wackelt erst ab Legendär, mit Obergrenze
+		expect(Catapult.shakeFor(1)).toBe(0)
+		expect(Catapult.shakeFor(4)).toBe(0)
+		expect(Catapult.shakeFor(5)).toBe(0.25)
+		expect(math.abs(Catapult.shakeFor(6) - 0.4) < 1e-9).toBeTruthy()
+		expect(Catapult.shakeFor(9)).toBe(0.75)
+		-- Überlappende Sichtfeld-Impulse kehren zum Ausgangswert zurück
+		local fov0 = H.camera.FieldOfView
+		Catapult.fovKick(7, 0.45)
+		step(0.2)
+		Catapult.fovKick(-6, 0.6)
+		step(0.1)
+		expect(H.camera.FieldOfView ~= fov0).toBeTruthy()
+		step(1)
+		expect(H.camera.FieldOfView).toBe(fov0)
 		expectNoErrors()
 	end)
 
@@ -586,6 +923,106 @@ describe("Controller", function()
 		expectNoErrors()
 	end)
 
+	it("Schlüpf-Animationen: eigene je Welt, Spannung nach Seltenheit", function()
+		local Hatch = require(Client.Controllers.Hatch)
+		local Eggs = require(Shared.Config.Eggs)
+		local motions, count = {}, 0
+		for _, w in ipairs(Worlds.List) do
+			local style = Hatch.Styles[w.id]
+			expect(style ~= nil).toBeTruthy()
+			if not motions[style.motion] then
+				motions[style.motion] = true
+				count += 1
+			end
+		end
+		expect(Hatch.Styles.event ~= nil).toBeTruthy()
+		expect(count).toBe(#Worlds.List) -- jede Welt schlüpft anders
+		local prev = 0
+		for order = 1, 9 do
+			local suspense = Hatch.timing(order)
+			expect(suspense >= prev).toBeTruthy()
+			prev = suspense
+		end
+		expect((Hatch.timing(8)) > (Hatch.timing(1))).toBeTruthy()
+		-- Jedes Ei aller Welten schlüpft fehlerfrei und räumt danach auf
+		local parent = Instance.new("Folder")
+		parent.Parent = H.workspace
+		local hatched = 0
+		local before = Hatch.active -- z. B. noch schlüpfende Würfe anderer Spieler
+		for i, egg in ipairs(Eggs.List) do
+			Hatch.play({
+				pos = Vector3.new(i * 20, 0.3, 0),
+				eggId = egg.id,
+				animal = "trop_krabbe",
+				rarity = if i % 2 == 0 then "secret" else "common",
+				own = i == 1,
+				luck = 2,
+				isNew = i % 3 == 0,
+				parent = parent,
+				onHatched = function()
+					hatched += 1
+				end,
+			})
+		end
+		expect(Hatch.active - before).toBe(#Eggs.List)
+		step(6)
+		expect(hatched).toBe(#Eggs.List)
+		expect(Hatch.active).toBe(0)
+		expect(#parent:GetChildren()).toBe(0)
+		parent:Destroy()
+		expectNoErrors()
+	end)
+
+	it("Wegweiser-Pfeile führen Einsteiger zum Katapult", function()
+		local Guide = require(Client.Controllers.Guide)
+		local spots = Guide.arrowSpots(Guide.path(0, 4, 0, 60), Guide.Spacing)
+		expect(#spots > 20).toBeTruthy()
+		for _, s in ipairs(spots) do
+			-- Die Pfeile laufen um das Baufeld herum, nicht hindurch
+			expect(math.abs(s.pos.X) > 30 or math.abs(s.pos.Z) > 30).toBeTruthy()
+		end
+		local zone = Guide.zone(0, 4, 0, 60)
+		expect(zone.Z > 30).toBeTruthy() -- auf der Katapult-Plattform
+		local size = island:GetAttribute("Size")
+		local sx, sy, sz = Layout.islandSpawn(1, 1, size)
+		local atCatapult = H.rootPart.CFrame
+		local throws = State.data.stats.throws
+		State.data.stats.throws = 0
+		H.rootPart.CFrame = CFrame.new(sx, sy, sz)
+		Guide.init()
+		step(0.6)
+		expect(Catapult.near).toBe(false)
+		expect(Guide.visible).toBe(true)
+		local guide = H.workspace:FindFirstChild("GuideArrows")
+		expect(guide ~= nil).toBeTruthy()
+		local arrows = 0
+		for _, d in ipairs(guide:GetChildren()) do
+			if d.Name == "Arrow" then
+				arrows += 1
+			end
+		end
+		expect(arrows > 30).toBeTruthy()
+		local hint = H.playerGui:FindFirstChild("GuideHint", true)
+		expect(hint.Visible).toBe(true)
+		expect(hint.Text).toBe(Guide.Hint)
+		-- Am Katapult verschwinden Pfeile und Hinweis
+		H.rootPart.CFrame = atCatapult
+		step(0.6)
+		expect(Catapult.near).toBe(true)
+		expect(Guide.visible).toBe(false)
+		expect(hint.Visible).toBe(false)
+		-- Erfahrene Spieler sehen nur noch die Wurfzone
+		H.rootPart.CFrame = CFrame.new(sx, sy, sz)
+		State.data.stats.throws = Guide.MaxThrows
+		step(0.6)
+		expect(Guide.visible).toBe(false)
+		expect(guide:FindFirstChild("ZoneDash") ~= nil).toBeTruthy()
+		State.data.stats.throws = throws
+		H.rootPart.CFrame = atCatapult
+		step(0.6)
+		expectNoErrors()
+	end)
+
 	it("Prompts lösen die passenden Aktionen aus", function()
 		local found = {}
 		for _, d in ipairs(island:GetDescendants()) do
@@ -640,6 +1077,28 @@ describe("Controller", function()
 		H.player:SetAttribute("EquippedPets", "")
 		step(0.6)
 		expect(PetFollow.count(H.player)).toBe(0)
+		expectNoErrors()
+	end)
+
+	it("Begleiter anderer: Kontingent schrumpft bei vielen Spielern in der Nähe", function()
+		expect(PetFollow.perPlayerCap(0)).toBe(12)
+		expect(PetFollow.perPlayerCap(4)).toBe(12)
+		expect(PetFollow.perPlayerCap(8)).toBe(6)
+		expect(PetFollow.perPlayerCap(199)).toBe(2)
+		expect(PetFollow.truncate("a:1,b:0,c:2", 2)).toBe("a:1,b:0")
+		expect(PetFollow.truncate("a:1", 5)).toBe("a:1")
+		expect(PetFollow.truncate("", 3)).toBe("")
+		-- Kürzen behält die vorhandenen Modelle
+		H.player:SetAttribute("EquippedPets", "trop_krabbe:0,trop_phoenix:2,trop_krabbe:1")
+		step(0.7)
+		local first = H.workspace.ClientPets:FindFirstChild("Pet_" .. H.player.UserId .. "_1")
+		expect(PetFollow.count(H.player)).toBe(3)
+		H.player:SetAttribute("EquippedPets", "trop_krabbe:0,trop_phoenix:2")
+		step(0.6)
+		expect(PetFollow.count(H.player)).toBe(2)
+		expect(first.Parent ~= nil).toBeTruthy()
+		H.player:SetAttribute("EquippedPets", "")
+		step(0.6)
 		expectNoErrors()
 	end)
 
@@ -723,6 +1182,102 @@ describe("Controller", function()
 		expect(math.abs(Build.session().x - (n / 2 - 1)) <= 1).toBeTruthy()
 		Build.stop()
 		Notify.closeAll()
+		expectNoErrors()
+	end)
+
+	it("VIP-Spieler bekommen im Chat einen goldenen Tag", function()
+		local Chat = require(Client.Controllers.Chat)
+		Chat.init()
+		expect(game:GetService("TextChatService").OnIncomingMessage).toBe(Chat.onIncomingMessage)
+		local msg = { TextSource = { UserId = H.player.UserId }, PrefixText = "Spieler:" } :: any
+		H.player:SetAttribute("VIP", nil)
+		expect(Chat.onIncomingMessage(msg)).toBe(nil)
+		H.player:SetAttribute("VIP", true)
+		local props = Chat.onIncomingMessage(msg) :: any
+		expect(props ~= nil).toBeTruthy()
+		expect(props.PrefixText).toBe(Chat.VipTag .. "Spieler:")
+		-- Systemnachrichten und unbekannte Absender bleiben unverändert
+		expect(Chat.onIncomingMessage({ TextSource = nil, PrefixText = "System" } :: any)).toBe(nil)
+		expect(Chat.onIncomingMessage({ TextSource = { UserId = 999 }, PrefixText = "X:" } :: any)).toBe(nil)
+		H.player:SetAttribute("VIP", nil)
+	end)
+
+	it("Codes, weltweites Wetter und Admin-Knopf", function()
+		local HUD = require(Client.UI.HUD)
+		local Weather = require(Client.Controllers.Weather)
+		local Kit = require(Client.UI.Kit)
+		-- Codes einlösen (Knopf und Enter-Taste)
+		Panels.open("codes")
+		Panels.flushNow()
+		local window = Panels.window("codes") :: any
+		local input = window:FindFirstChild("CodeInput", true)
+		input.Text = "willkommen"
+		H.click(window:FindFirstChild("Redeem", true))
+		expect(lastRequest("RedeemCode").args[1]).toBe("willkommen")
+		expect(string.find(window:FindFirstChild("Result", true).Text, "+100", 1, true) ~= nil).toBeTruthy()
+		expect(input.Text).toBe("")
+		local before = #requests
+		H.fire(input, "FocusLost", true) -- leeres Feld: keine Anfrage
+		expect(#requests).toBe(before)
+		input.Text = "ozean"
+		H.fire(input, "FocusLost", true)
+		expect(lastRequest("RedeemCode").args[1]).toBe("ozean")
+		Net.dispatch("Data", { codes = { WILLKOMMEN = 1, OZEAN = 2 } })
+		Panels.flushNow()
+		expect(string.find(window:FindFirstChild("Redeemed", true).Text, "OZEAN", 1, true) ~= nil).toBeTruthy()
+		Panels.close()
+
+		-- Wetter: Anzeige, Faktoren für die Anzeige-Berechnung, Partikel
+		local now = State.now()
+		Net.dispatch("Live", { id = "regen", startsAt = now, endsAt = now + 600, admin = false })
+		HUD._tick(1.1)
+		expect(HUD.refs.livePill.Visible).toBe(true)
+		expect(string.find(HUD.refs.livePill.Text, "Münzregen", 1, true) ~= nil).toBeTruthy()
+		expect(State.statsCtx().live.coins).toBe(3)
+		local emitter = Weather.emitter() :: any
+		expect(emitter ~= nil).toBeTruthy()
+		expect(#emitter:GetChildren()).toBe(2)
+		expect(game:GetService("Lighting"):FindFirstChild("WeatherGrade") ~= nil).toBeTruthy()
+		Net.dispatch("Live", { id = "galaxie", startsAt = now, endsAt = now + 300, admin = true })
+		expect(State.statsCtx().live.luck).toBe(100)
+		expect(Weather.current).toBe("galaxy|" .. tostring(State.data.settings.lowGraphics == true))
+		step(0.2)
+		expect(Weather.emitter() ~= emitter).toBeTruthy()
+		-- abgelaufen: verschwindet auch ohne neue Server-Nachricht
+		Net.dispatch("Live", { id = "galaxie", startsAt = now - 400, endsAt = now - 1, admin = true })
+		step(1.2)
+		expect(Weather.emitter()).toBe(nil)
+		expect(HUD.refs.livePill.Visible).toBe(false)
+		expect(State.statsCtx().live).toBe(nil)
+
+		-- Admin-Knopf nur für Admins; Fenster startet und beendet Events
+		-- (die Testumgebung feuert das Änderungssignal nicht selbst, Roblox schon)
+		H.player:SetAttribute("Admin", nil)
+		H.fire(H.player, "Attr:Admin")
+		expect(HUD.refs.menu.admin.Visible).toBe(false)
+		H.player:SetAttribute("Admin", true)
+		H.fire(H.player, "Attr:Admin")
+		expect(HUD.refs.menu.admin.Visible).toBe(true)
+		Panels.open("admin")
+		Panels.flushNow()
+		local admin = Panels.window("admin") :: any
+		H.click(admin:FindFirstChild("Dur5", true))
+		H.click(admin:FindFirstChild("Start_regenbogen", true))
+		local req = lastRequest("AdminLiveEvent")
+		expect(req.args[1]).toBe("start")
+		expect(req.args[2]).toBe("regenbogen")
+		expect(req.args[3]).toBe(300)
+		expect(State.activeLive().id).toBe("regenbogen")
+		Panels.flushNow()
+		expect(string.find(admin:FindFirstChild("Status", true).Text, "Regenbogen", 1, true) ~= nil).toBeTruthy()
+		H.click(admin:FindFirstChild("Stop", true))
+		expect(lastRequest("AdminLiveEvent").args[1]).toBe("stop")
+		expect(State.activeLive()).toBe(nil)
+		Panels.close()
+		H.player:SetAttribute("Admin", nil)
+		H.fire(H.player, "Attr:Admin")
+		expect(HUD.refs.menu.admin.Visible).toBe(false)
+		expect(Kit ~= nil).toBeTruthy()
 		expectNoErrors()
 	end)
 

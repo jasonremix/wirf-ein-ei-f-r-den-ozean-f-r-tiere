@@ -11,7 +11,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage.Shared
 local Monetization = require(Shared.Config.Monetization)
-local Stats = require(Shared.Logic.Stats)
 
 local MonetizationService = {}
 local Reg: any
@@ -69,9 +68,7 @@ local function grantProduct(player: Player, product: any): boolean
 			"success"
 		)
 	elseif product.coinSeconds then
-		local perSecond = Stats.incomePerSecond(profile, Actions.stats(ctx))
-		local throwValue = (profile.stats.bestDistance or 0) * 10
-		local amount = math.max(product.minCoins or 0, math.floor((perSecond + throwValue / 60) * product.coinSeconds))
+		local amount = Actions.coinRainAmount(profile, ctx, product.coinSeconds, product.minCoins)
 		Actions.addCoins(profile, ctx, amount)
 		Reg.Network.toast(player, "🪙 Münzregen! Du hast viele Münzen erhalten.", "success")
 	elseif product.boost then

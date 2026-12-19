@@ -23,7 +23,7 @@ local State = require(Core.State)
 local Net = require(Core.Net)
 
 local C = Theme.Colors
-local PER_PAGE = 20
+local PER_PAGE = 15 -- 5 × 3 Karten passen ins Raster
 
 local PetsPanel = {}
 
@@ -352,7 +352,7 @@ function PetsPanel.def()
 				size = UDim2.new(1, -340, 1, -104),
 				pos = UDim2.fromOffset(0, 52),
 			})
-			Kit.grid(grid, Vector2.new(116, 138), 8)
+			Kit.grid(grid, Vector2.new(112, 122), 8)
 			local pager = Kit.frame(body, {
 				name = "Pager",
 				size = UDim2.new(1, -340, 0, 44),
@@ -444,12 +444,12 @@ function PetsPanel.def()
 				local evo = pet.evo or 0
 				local evoDef = Progression.Evolution[evo + 1]
 				local vf =
-					Kit.viewport(detail, nil, { size = UDim2.new(1, -20, 0, 150), pos = UDim2.fromOffset(10, 6) })
+					Kit.viewport(detail, nil, { size = UDim2.new(1, -20, 0, 128), pos = UDim2.fromOffset(10, 6) })
 				Kit.setViewportModel(vf, AnimalModels.build(pet.id, evo), 205)
 				Kit.label(detail, a.name, {
 					name = "Name",
 					size = UDim2.new(1, -16, 0, 30),
-					pos = UDim2.fromOffset(8, 158),
+					pos = UDim2.fromOffset(8, 136),
 					textSize = 24,
 					scaled = true,
 					color = Theme.hex(r.color),
@@ -457,7 +457,7 @@ function PetsPanel.def()
 				})
 				Kit.label(detail, r.name .. "  •  " .. evoDef.name, {
 					size = UDim2.new(1, -16, 0, 20),
-					pos = UDim2.fromOffset(8, 188),
+					pos = UDim2.fromOffset(8, 166),
 					textSize = 16,
 					color = C.inkSoft,
 				})
@@ -479,15 +479,15 @@ function PetsPanel.def()
 					{
 						name = "Stats",
 						size = UDim2.new(1, -16, 0, 72),
-						pos = UDim2.fromOffset(8, 210),
+						pos = UDim2.fromOffset(8, 188),
 						textSize = 16,
 						font = Theme.FontBody,
 						align = "left",
 					}
 				)
 				local buttons = Kit.frame(detail, {
-					size = UDim2.new(1, -16, 0, 196),
-					pos = UDim2.new(0, 8, 1, -202),
+					size = UDim2.new(1, -16, 0, 148),
+					pos = UDim2.new(0, 8, 1, -154),
 				})
 				Kit.grid(buttons, Vector2.new(152, 44), 8)
 				local function btn(name: string, text: string, color: Color3, order: number, fn: () -> ()): TextButton
@@ -565,24 +565,27 @@ function PetsPanel.def()
 					BackgroundColor3 = Theme.lighten(rc, 0.72),
 					LayoutOrder = order,
 				}, grid)
-				Kit.corner(b, 12)
+				Kit.corner(b, 14)
 				Kit.stroke(
 					b,
-					if isMarked then C.red elseif selected == uid then C.blue else rc,
+					if isMarked then C.red elseif selected == uid then C.blue else Theme.darken(rc, 0.1),
 					if isMarked or selected == uid then 4 else 3
 				)
-				local vf = Kit.viewport(b, nil, { size = UDim2.new(1, -8, 0, 92), pos = UDim2.fromOffset(4, 4) })
+				-- Seltenheitsfarbe: hell oben, kräftiger unten, dazu ein Glanzstreifen
+				Kit.gradient(b, Color3.new(1, 1, 1), Theme.lighten(rc, 0.25))
+				Kit.shine(b, 6, 0.28, 8)
+				local vf = Kit.viewport(b, nil, { size = UDim2.new(1, -8, 0, 78), pos = UDim2.fromOffset(4, 2) })
 				Kit.setViewportModel(vf, AnimalModels.build(pet.id, pet.evo or 0), 205)
 				Kit.label(b, a.name, {
 					size = UDim2.new(1, -8, 0, 20),
-					pos = UDim2.fromOffset(4, 96),
+					pos = UDim2.fromOffset(4, 80),
 					textSize = 14,
 					scaled = true,
 					color = Theme.darken(rc, 0.45),
 				})
 				Kit.label(b, r.name, {
 					size = UDim2.new(1, -8, 0, 16),
-					pos = UDim2.fromOffset(4, 116),
+					pos = UDim2.fromOffset(4, 100),
 					textSize = 12,
 					font = Theme.FontBody,
 					color = C.inkSoft,

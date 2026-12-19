@@ -184,6 +184,20 @@ function Util.particles(parent: Instance, kind: string, color: Color3?, intensit
 		e.Speed = NumberRange.new(6, 10)
 		e.SpreadAngle = Vector2.new(35, 35)
 		e.Rate = 0
+	elseif kind == "dust" then
+		-- Staubwolke (z. B. beim Abschuss), wird mit :Emit() ausgelöst
+		e.Texture = TEX_SMOKE
+		e.Color = ColorSequence.new(Color3.fromRGB(240, 230, 210), Color3.fromRGB(210, 195, 170))
+		e.Acceleration = Vector3.new(0, 2, 0)
+		e.Drag = 5
+		e.Speed = NumberRange.new(8, 14)
+		e.SpreadAngle = Vector2.new(90, 90)
+		e.Lifetime = NumberRange.new(0.6, 1.1)
+		e.RotSpeed = NumberRange.new(-60, 60)
+		e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1.2), NumberSequenceKeypoint.new(1, 3) })
+		e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.35), NumberSequenceKeypoint.new(1, 1) })
+		e.LightEmission = 0
+		e.Rate = 0
 	elseif kind == "splash" then
 		e.Texture = TEX_SMOKE
 		e.Color = ColorSequence.new(Color3.fromRGB(230, 250, 255))

@@ -38,6 +38,58 @@ describe("Tiermodelle", function()
 	end)
 end)
 
+describe("Tier-Animationen", function()
+	local AnimalModels = require(Shared.Visual.AnimalModels)
+	local AnimalRig = require(Shared.Visual.AnimalRig)
+
+	it("jedes Tier hat ein Gesicht und eine Bewegungsart", function()
+		for _, a in ipairs(Animals.List) do
+			local m = AnimalModels.build(a.id, 0)
+			expect(m:FindFirstChild("Eye") ~= nil).toBeTruthy()
+			expect(type(m:GetAttribute("Kind"))).toBe("string")
+			local rig = AnimalRig.new(m)
+			rig:update(CFrame.new(10, 0, 5), 1.3, true, true)
+			rig:update(CFrame.new(10, 0, 5), 2.1, false, true)
+		end
+	end)
+
+	it("Flügel schlagen, Körper folgt der Grundlage, Augen blinzeln", function()
+		local m = AnimalModels.build("trop_papagei", 0)
+		local rig = AnimalRig.new(m)
+		local wing = m:FindFirstChild("Wing")
+		local before = wing.CFrame
+		local mesh = m:FindFirstChild("Eye"):FindFirstChildOfClass("SpecialMesh")
+		local open = mesh.Scale.Y
+		rig:update(CFrame.new(50, 0, 0), 0.2, true, true)
+		local wingA = wing.CFrame
+		rig:update(CFrame.new(50, 0, 0), 0.25, true, true)
+		-- Flügel dreht sich relativ zum Körper
+		local rel1 = m.PrimaryPart.CFrame:ToObjectSpace(wingA)
+		local rel2 = m.PrimaryPart.CFrame:ToObjectSpace(wing.CFrame)
+		expect((rel1.LookVector - rel2.LookVector).Magnitude + (rel1.UpVector - rel2.UpVector).Magnitude > 0.01).toBeTruthy()
+		expect((m.PrimaryPart.CFrame.Position - Vector3.new(50, 0, 0)).Magnitude < 3).toBeTruthy()
+		expect((before.Position - wing.CFrame.Position).Magnitude > 10).toBeTruthy()
+		-- Blinzeln: die Augen werden kurz flach und kommen zurück
+		rig:update(CFrame.new(50, 0, 0), 0.3, false, true)
+		expect(mesh.Scale.Y < open).toBeTruthy()
+		rig:update(CFrame.new(50, 0, 0), 0.6, false, true)
+		expect(math.abs(mesh.Scale.Y - open) < 1e-4).toBeTruthy()
+	end)
+
+	it("seltene Tiere zeigen ihre Seltenheit", function()
+		local Rarities = require(Shared.Config.Rarities)
+		for _, a in ipairs(Animals.List) do
+			local r = Rarities.ById[a.rarity]
+			local m = AnimalModels.build(a.id, 0)
+			if r.effect == "aura" or r.effect == "rainbow" then
+				expect(m:FindFirstChild("AuraRing") ~= nil).toBeTruthy()
+			elseif r.effect == nil then
+				expect(m:FindFirstChild("AuraRing") == nil).toBeTruthy()
+			end
+		end
+	end)
+end)
+
 describe("Weitere Modelle", function()
 	local Eggs = require(Shared.Config.Eggs)
 	local Catapults = require(Shared.Config.Catapults)
@@ -79,6 +131,41 @@ describe("Weitere Modelle", function()
 		expect((after - before).Magnitude).toBeGreaterThan(3)
 		-- abgefeuert liegt das Ei weiter vorne (+Z) und höher
 		expect(after.Z).toBeGreaterThan(before.Z)
+	end)
+	it("Ausbaustufen schmücken das Katapult sichtbar", function()
+		local function count(m, name)
+			local n = 0
+			local tier = m:FindFirstChild("Tier")
+			if tier then
+				for _, d in ipairs(tier:GetChildren()) do
+					if d.Name == name then
+						n += 1
+					end
+				end
+			end
+			return n
+		end
+		for _, cat in ipairs(Catapults.List) do
+			local m = CatapultModels.build(cat.id)
+			CatapultModels.decorate(m, 0)
+			expect(m:FindFirstChild("Tier")).toBe(nil)
+			CatapultModels.decorate(m, 1)
+			expect(count(m, "Flag")).toBe(1)
+			CatapultModels.decorate(m, 3)
+			expect(count(m, "Flag")).toBe(2)
+			expect(count(m, "Gem")).toBe(2)
+			CatapultModels.decorate(m, 4)
+			expect(m.PrimaryPart:FindFirstChild("FX_TierSparkle") ~= nil).toBeTruthy()
+			-- Fahnen stehen neben dem Gestell, nicht im Arm
+			for _, d in ipairs(m.Tier:GetChildren()) do
+				expect(d.CanCollide).toBe(false)
+			end
+			-- zurückstufen räumt auf
+			CatapultModels.decorate(m, 1)
+			expect(m.PrimaryPart:FindFirstChild("FX_TierSparkle")).toBe(nil)
+			expect(count(m, "Gem")).toBe(0)
+			expect(m:GetAttribute("UpgradeTier")).toBe(1)
+		end
 	end)
 	it("baut alle Gebäude in allen Stufen", function()
 		for _, b in ipairs(Buildings.Buildings) do

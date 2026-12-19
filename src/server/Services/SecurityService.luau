@@ -5,6 +5,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local GameConfig = require(ReplicatedStorage.Shared.Config.GameConfig)
+local Streaming = require(script.Parent.Parent.World.Streaming)
 
 local SecurityService = {}
 
@@ -41,6 +42,8 @@ function SecurityService.teleport(player: Player, cframe: CFrame)
 	t.grace = os.clock() + 2
 	t.lastPos = cframe.Position
 	t.lastValid = cframe
+	-- Ziel vorab laden lassen; bis es da ist, hält der Client die Figur an (StreamingIntegrityMode)
+	Streaming.prefetch(player, cframe.Position)
 	char:PivotTo(cframe)
 end
 

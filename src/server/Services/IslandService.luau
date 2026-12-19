@@ -18,6 +18,7 @@ local Domain = script.Parent.Parent.Domain
 local IslandActions = require(Domain.IslandActions)
 local Actions = require(Domain.Actions)
 local IslandBuilder = require(script.Parent.Parent.World.IslandBuilder)
+local Streaming = require(script.Parent.Parent.World.Streaming)
 
 local IslandService = {}
 local Reg: any
@@ -98,7 +99,9 @@ local function build(player: Player)
 		old:Destroy()
 	end
 	local model = IslandBuilder.build(plot, worldIndexOf(profile), profile, player)
+	Streaming.atomic(model)
 	model.Parent = islandsFolder
+	Streaming.persistFor(model, player)
 	islands[player] = model
 	-- Einsammelfeld
 	local collector = model:FindFirstChild("Collector", true) :: BasePart?
@@ -158,7 +161,10 @@ function IslandService.assign(player: Player)
 			return
 		end
 	end
+	-- Ohne eigene Insel ist das Spiel nicht spielbar. Normalerweise verhindert die
+	-- Spielereinstellung "Max. Spieler = GameConfig.MaxPlots" diesen Fall.
 	warn("[IslandService] Kein freies Grundstück für " .. player.Name)
+	player:Kick("Dieser Server ist voll – alle Inseln sind vergeben. Bitte tritt einem anderen Server bei.")
 end
 
 function IslandService.release(player: Player)

@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage.Shared
 local Eggs = require(Shared.Config.Eggs)
 local Animals = require(Shared.Config.Animals)
+local Worlds = require(Shared.Config.Worlds)
 local Stats = require(Shared.Logic.Stats)
 local Format = require(Shared.Logic.Format)
 local Domain = script.Parent.Parent.Domain
@@ -120,6 +121,20 @@ function InventoryService.Start()
 		return run(player, function(p, ctx)
 			return PetActions.unplace(p, ctx, uid)
 		end, BOTH)
+	end)
+	N.handle("ClaimCollection", { args = { "string" }, rate = 3 }, function(player, worldId)
+		local ok, err, data = run(player, function(p, ctx)
+			return PetActions.claimCollection(p, ctx, worldId)
+		end)
+		if ok then
+			local w = Worlds.ById[worldId]
+			local text = string.format("📖 Lexikon %s: +%d Gems", w and w.name or worldId, data.gems)
+			if data.coinBonus > 0 then
+				text ..= string.format(" und dauerhaft +%d %% Münzen!", math.floor(data.coinBonus * 100 + 0.5))
+			end
+			Reg.Network.toast(player, text, "reward")
+		end
+		return ok, err, data
 	end)
 	N.handle("FillStations", { args = {}, rate = 2 }, function(player)
 		return run(player, function(p, ctx)

@@ -24,6 +24,7 @@ local Notify = require(UI.Notify)
 local Panels = require(UI.Panels)
 local IslandPanel = require(UI.Panels.Island)
 local TradePanel = require(UI.Panels.Trade)
+local BadgesPanel = require(UI.Panels.Badges)
 
 local Controllers = Client.Controllers
 local Catapult = require(Controllers.Catapult)
@@ -31,6 +32,9 @@ local World = require(Controllers.World)
 local Prompts = require(Controllers.Prompts)
 local PetFollow = require(Controllers.Pets)
 local Build = require(Controllers.Build)
+local ChatTags = require(Controllers.Chat)
+local Weather = require(Controllers.Weather)
+local Guide = require(Controllers.Guide)
 
 local C = Theme.Colors
 
@@ -40,6 +44,8 @@ App.started = false
 local PANELS = {
 	"Eggs",
 	"Pets",
+	"Index",
+	"Badges",
 	"Upgrades",
 	"Island",
 	"Worlds",
@@ -51,6 +57,8 @@ local PANELS = {
 	"Trade",
 	"Leaderboards",
 	"Settings",
+	"Codes",
+	"Admin",
 }
 
 -- Willkommen zurück: Offline-Einnahmen einsammeln (optional verdoppeln gegen Gems)
@@ -137,6 +145,14 @@ function App.wire()
 			Notify.announce("🎉 Neues Event: " .. e.name .. "!", e.color)
 		end
 	end)
+	Net.on("Live", function(info)
+		local before = State.live and State.live.id
+		State.setLive(info)
+		local e = State.activeLive()
+		if e and e.id ~= before then
+			Sound.jingle({ 0, 4, 7, 12 }, 0.12, 0.35)
+		end
+	end)
 	Net.on("Leaderboards", State.setLeaderboards)
 	Net.on("Toast", function(p)
 		if type(p) == "table" and type(p.text) == "string" then
@@ -149,6 +165,7 @@ function App.wire()
 		end
 	end)
 	Net.on("Offline", App.offlinePopup)
+	Net.on("Badge", BadgesPanel.celebrate)
 	Net.on("Collected", function(p)
 		if type(p) == "table" and (p.amount or 0) > 0 then
 			Notify.float("+" .. Format.number(p.amount) .. " 🪙", Theme.Colors.coin)
@@ -211,6 +228,9 @@ function App.start()
 	Prompts.init()
 	PetFollow.init()
 	Build.init()
+	ChatTags.init()
+	Weather.init()
+	Guide.init()
 	IslandPanel.startBuild = function(kind: string, id: string, itemId: string?)
 		Panels.close()
 		Build.start(kind, id, itemId)

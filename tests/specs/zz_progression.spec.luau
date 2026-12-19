@@ -256,5 +256,17 @@ describe("Fortschritts-Simulation", function()
 		)
 		expect(ms["Welt 2 Eiskönigreich"] ~= nil).toBeTruthy()
 		expect(ms["Welt 2 Eiskönigreich"]).toBeLessThan(3 * 3600)
+		-- Langzeitziel: letzte Welt weder zu schnell noch unerreichbar (aktive Spielzeit des Bots)
+		local galaxy = ms["Welt 6 Galaxie-Ozean"]
+		expect(galaxy ~= nil).toBeTruthy()
+		expect(galaxy).toBeGreaterThan(10 * 3600)
+		expect(galaxy).toBeLessThan(60 * 3600)
+		-- Welten werden in der richtigen Reihenfolge erreicht
+		local order = { "Welt 2 Eiskönigreich", "Welt 3 Wilder Dschungel", "Welt 4 Vulkaninsel" }
+		table.insert(order, "Welt 5 Himmelskönigreich")
+		table.insert(order, "Welt 6 Galaxie-Ozean")
+		for i = 2, #order do
+			expect(ms[order[i]]).toBeGreaterThan(ms[order[i - 1]])
+		end
 	end)
 end)

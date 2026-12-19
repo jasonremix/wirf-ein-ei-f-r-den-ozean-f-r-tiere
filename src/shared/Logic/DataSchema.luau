@@ -75,6 +75,10 @@ function DataSchema.default(): { [string]: any }
 			equipped = table.clone(Cosmetics.Defaults),
 		},
 		events = {},
+		codes = {}, -- eingelöste Codes: CODE -> Zeitpunkt
+		discovered = {}, -- bereits gefundene Tierarten: Tier-ID -> true (für "NEU!" und das Lexikon)
+		collection = {}, -- abgeholte Lexikon-Stufen: Welt-ID -> Anzahl
+		badges = {}, -- auf Roblox vergebene Abzeichen: Schlüssel -> true (Config/Badges)
 		receipts = {},
 		likesGiven = {},
 		visitsGiven = {},
@@ -154,6 +158,10 @@ local DYNAMIC = {
 	active = true,
 	inventory = true,
 	events = true,
+	codes = true,
+	discovered = true,
+	collection = true,
+	badges = true,
 	receipts = true,
 	likesGiven = true,
 	visitsGiven = true,
@@ -233,6 +241,7 @@ function DataSchema.prepare(raw: { [string]: any }?): { [string]: any }
 			data.pets[uid] = nil
 		else
 			pet.evo = math.clamp(math.floor(tonumber(pet.evo) or 0), 0, 3)
+			data.discovered[pet.id] = true
 			if pet.station and not data.island.items[pet.station] then
 				pet.station = nil
 			end

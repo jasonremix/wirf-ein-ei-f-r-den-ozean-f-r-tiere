@@ -23,6 +23,10 @@ local AnimalModels = require(Shared.Visual.AnimalModels)
 local CatapultModels = require(Shared.Visual.CatapultModels)
 local BuildingModels = require(Shared.Visual.BuildingModels)
 local DecorationModels = require(Shared.Visual.DecorationModels)
+local Props = require(Shared.Visual.Props)
+local Landscape = require(Shared.Visual.Landscape)
+local WorldLooks = require(Shared.Config.WorldLooks)
+local RNG = require(Shared.Logic.RNG)
 
 local IslandBuilder = {}
 
@@ -255,9 +259,16 @@ local function syncCatapult(model: Model, profile: any, ownerId: number)
 	for _, v in pairs(levels) do
 		total += v
 	end
+	local tier = Stats.upgradeTier(total)
+	CatapultModels.decorate(c, tier)
 	local gui = labelGui(root, Vector3.new(0, 16, 0), 2, 120)
 	setLine(gui, 1, "🏹 " .. cat.name, Color3.fromRGB(255, 230, 150))
-	setLine(gui, 2, string.format("Upgrades: %d", total))
+	if tier > 0 then
+		local info = Catapults.UpgradeTiers[tier]
+		setLine(gui, 2, string.format("⭐ %s • %d Upgrades", info.name, total), Util.color(info.color))
+	else
+		setLine(gui, 2, string.format("Upgrades: %d", total))
+	end
 	c.Parent = model
 end
 
@@ -285,40 +296,30 @@ function IslandBuilder.build(plot: number, worldIndex: number, profile: any, pla
 	local base = Instance.new("Folder")
 	base.Name = "Base"
 	base.Parent = model
-	local groundColor = Util.color(world.groundColor)
-	local topColor = Util.color(world.groundTopColor)
-	local groundMat = Util.material(world.groundMaterial, Enum.Material.Sand)
-	local topMat = Util.material(world.groundTopMaterial, Enum.Material.Grass)
-	Util.part(base, {
-		name = "Beach",
-		size = Vector3.new(total + 10, 3, total + 10),
-		cf = CFrame.new(cx, -0.6, cz),
-		color = groundColor,
-		material = groundMat,
-		collide = true,
-	})
-	Util.part(base, {
-		name = "Ground",
-		size = Vector3.new(total, 10, total),
-		cf = CFrame.new(cx, cy - 5.5, cz),
-		color = groundColor:Lerp(Color3.new(0, 0, 0), 0.08),
-		material = groundMat,
-		collide = true,
-	})
-	Util.part(base, {
-		name = "Grass",
-		size = Vector3.new(total - 2, 1, total - 2),
-		cf = CFrame.new(cx, cy - 0.5, cz),
-		color = topColor,
-		material = topMat,
-		collide = true,
+	local look = WorldLooks[world.id] or WorldLooks.tropical
+	local rng = RNG.new(plot * 7919 + profile.island.expansion * 104729 + world.index)
+	local topColor = Util.color(look.grass)
+	local radius = math.clamp(total * 0.16, 8, 16)
+	Landscape.island(base, {
+		name = "Landform",
+		cx = cx,
+		cz = cz,
+		w = total,
+		d = total,
+		top = cy,
+		radius = radius,
+		beach = 7,
+		look = look,
+		rng = rng,
+		detail = 1,
+		details = 3,
 	})
 	local area = Util.part(base, {
 		name = "BuildArea",
 		size = Vector3.new(size, 0.1, size),
 		cf = CFrame.new(cx, cy + 0.03, cz),
-		color = topColor:Lerp(Color3.new(1, 1, 1), 0.18),
-		material = topMat,
+		color = topColor:Lerp(Color3.new(1, 1, 1), 0.14),
+		material = Enum.Material.SmoothPlastic,
 		shadow = false,
 	})
 	area.CanQuery = true
@@ -329,7 +330,7 @@ function IslandBuilder.build(plot: number, worldIndex: number, profile: any, pla
 	Util.part(base, {
 		name = "Deck",
 		size = Vector3.new(Layout.DeckSize, 1.2, Layout.DeckSize),
-		cf = CFrame.new(cx, cy - 0.6, deckZ),
+		cf = CFrame.new(cx, cy - 0.55, deckZ), -- knapp über dem Gras (kein Flimmern)
 		color = deckColor,
 		material = Enum.Material.WoodPlanks,
 		collide = true,
@@ -395,6 +396,86 @@ function IslandBuilder.build(plot: number, worldIndex: number, profile: any, pla
 	setLine(sGui, 1, "🏝️ Insel von " .. player.DisplayName, Color3.fromRGB(255, 255, 255))
 	setLine(sGui, 2, "")
 	setLine(sGui, 3, "")
+
+	-- Gischt um den Strand, Laternen am Steg und Landschaft am linken Inselrand
+	-- (rechts und vorne verlaufen die Wegweiser-Pfeile zum Katapult)
+	for _, sx in ipairs({ -1, 1 }) do
+		local x = cx + sx * (Layout.DeckSize / 2 - 0.3)
+		local z = deckZ - Layout.DeckSize / 2 + 0.6
+		Util.part(base, {
+			name = "LanternPost",
+			size = Vector3.new(0.5, 5, 0.5),
+			cf = CFrame.new(x, cy + 2.5, z),
+			color = Color3.fromRGB(90, 65, 40),
+			material = Enum.Material.Wood,
+		})
+		local lamp = Util.part(base, {
+			name = "Lantern",
+			size = Vector3.new(1.1, 1.3, 1.1),
+			cf = CFrame.new(x, cy + 5.6, z),
+			color = Color3.fromRGB(255, 214, 120),
+			material = Enum.Material.Neon,
+			shadow = false,
+		})
+		Util.light(lamp, Color3.fromRGB(255, 210, 130), 14, 0.8)
+	end
+	local scenery = Instance.new("Folder")
+	scenery.Name = "Scenery"
+	scenery.Parent = base
+	local leftX = cx - size / 2 - rim / 2
+	local corner = total / 2 - radius + (radius + 3.5) * 0.7071 -- Strand vor den runden Ecken
+	local spots = {
+		{ leftX - 0.5, cy, cz - size / 3, 0.95, true },
+		{ leftX - 0.5, cy, cz - size / 8, 0.85, false },
+		{ leftX - 0.5, cy, cz + size / 8, 0.9, false },
+		{ leftX - 0.5, cy, cz + size / 4, 1.0, true },
+		{ leftX + 0.5, cy, cz + size / 2 + 4, 0.75, false },
+		{ cx - corner, 1.0, cz - corner, 1.05, true },
+		{ cx + corner, 1.0, cz - corner, 0.9, true },
+		{ cx - corner, 1.0, cz + corner, 0.95, false },
+	}
+	for i, spot in ipairs(spots) do
+		local kind = if spot[5] then Landscape.pick(look.tall, rng) else Landscape.pick(look.flora, rng)
+		local prop = Props.build(kind, spot[4], ((plot * 7 + i * 3) % 10) / 10, look)
+		prop:PivotTo(CFrame.new(spot[1], spot[2], spot[3]) * CFrame.Angles(0, i * 1.7 + plot, 0))
+		prop.Parent = scenery
+	end
+	-- Gras und Blumen entlang der linken Kante (rechts verlaufen die Wegweiser-Pfeile)
+	for i = 1, 6 do
+		local z = cz - size / 2 + (i - 0.5) * size / 6
+		local prop = Props.build(if i % 2 == 0 then "flowers" else "grass", 0.9, rng:next(), look)
+		prop:PivotTo(CFrame.new(leftX + 1.8, cy, z) * CFrame.Angles(0, rng:next() * 6, 0))
+		prop.Parent = scenery
+	end
+
+	-- Brücke vom Steg hinter der Reihe zur Inselrückseite
+	local _, row = Layout.plotSlot(plot)
+	local _, _, oz = Layout.zoneOrigin(worldIndex)
+	local walkZ = oz + Layout.boardwalkZ(row) + Layout.BoardwalkWidth / 2
+	local backZ = cz - total / 2 + 2
+	local bridgeLen = backZ - walkZ
+	if bridgeLen > 0.5 then
+		local wood = Color3.fromRGB(165, 120, 75)
+		local dark = Color3.fromRGB(110, 80, 50)
+		Util.part(base, {
+			name = "Bridge",
+			size = Vector3.new(10, 1, bridgeLen),
+			cf = CFrame.new(cx, cy - 0.5, walkZ + bridgeLen / 2),
+			color = wood,
+			material = Enum.Material.WoodPlanks,
+			collide = true,
+		})
+		for _, dx in ipairs({ -1, 1 }) do
+			Util.part(base, {
+				name = "BridgeRail",
+				size = Vector3.new(0.4, 1.4, bridgeLen),
+				cf = CFrame.new(cx + dx * 4.8, cy + 0.7, walkZ + bridgeLen / 2),
+				color = dark,
+				material = Enum.Material.Wood,
+				collide = true,
+			})
+		end
+	end
 
 	local items = Instance.new("Folder")
 	items.Name = "Items"

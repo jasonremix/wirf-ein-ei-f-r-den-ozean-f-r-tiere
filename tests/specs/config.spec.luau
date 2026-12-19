@@ -12,6 +12,18 @@ local Events = require(Config.Events)
 local Monetization = require(Config.Monetization)
 
 describe("Konfiguration", function()
+	it("Schlüpf-Spannung wächst mit der Seltenheit und ist begrenzt", function()
+		local GameConfig = require(Config.GameConfig)
+		local prev = 0
+		for _, r in ipairs(Rarities.List) do
+			local d = GameConfig.hatchDelay(r.order)
+			expect(d >= prev).toBe(true)
+			expect(d <= GameConfig.Hatch.Settle + GameConfig.Hatch.SuspenseMax).toBe(true)
+			prev = d
+		end
+		expect(GameConfig.hatchDelay(1)).toBeNear(1.15, 1e-9)
+		expect(GameConfig.hatchDelay(8) > GameConfig.hatchDelay(1) + 1).toBe(true)
+	end)
 	it("hat mindestens sieben Seltenheitsstufen", function()
 		expect(#Rarities.List >= 7).toBeTruthy()
 	end)
@@ -67,6 +79,17 @@ describe("Konfiguration", function()
 			end
 		end
 	end)
+	it("Ei-Chancen ergeben jeweils 100 %", function()
+		for _, e in ipairs(Eggs.List) do
+			local sum = 0
+			for _, p in ipairs(e.pool) do
+				sum += p.chance
+			end
+			if math.abs(sum - 100) > 1e-6 then
+				error(string.format("Chancen von %s ergeben %.4f %%", e.id, sum))
+			end
+		end
+	end)
 	it("Event-Eier verweisen auf existierende Events", function()
 		for _, e in ipairs(Eggs.List) do
 			if e.currency == "tokens" then
@@ -103,5 +126,85 @@ describe("Konfiguration", function()
 	it("Monetarisierung hat Gamepässe und Produkte", function()
 		expect(#Monetization.Gamepasses >= 5).toBeTruthy()
 		expect(Monetization.PassByKey.vip ~= nil).toBeTruthy()
+	end)
+	it("alle Gamepässe und Produkte haben eingetragene, eindeutige IDs", function()
+		local seen = {}
+		for _, list in ipairs({ Monetization.Gamepasses, Monetization.Products }) do
+			for _, item in ipairs(list) do
+				expect(item.id > 0).toBeTruthy()
+				expect(seen[item.id] == nil).toBeTruthy()
+				seen[item.id] = true
+			end
+		end
+		expect(Monetization.StudioGrantAllPasses).toBe(false)
+	end)
+	it("Wetter-Events sind gültig und passen in ihr Zeitfenster", function()
+		local LiveEvents = require(Config.LiveEvents)
+		local S = LiveEvents.Schedule
+		local seen = {}
+		for _, e in ipairs(LiveEvents.List) do
+			expect(seen[e.id]).toBe(nil)
+			seen[e.id] = true
+			expect(#e.name > 0 and #e.effect > 0 and #e.description > 0).toBeTruthy()
+			expect(e.duration > 0 and e.duration <= S.SlotLength - S.Gap).toBeTruthy()
+			expect(e.weight >= 0).toBeTruthy()
+			for _, k in ipairs({ "coins", "luck", "power" }) do
+				local v = (e :: any)[k]
+				expect(v == nil or v >= 1).toBeTruthy()
+			end
+			expect((e.coins or 1) * (e.luck or 1) * (e.power or 1) > 1).toBeTruthy()
+			expect(string.match(e.color, "^#%x%x%x%x%x%x$") ~= nil).toBeTruthy()
+		end
+		expect(LiveEvents.ById.regen.coins).toBe(3)
+		expect(LiveEvents.ById.galaxie.luck).toBe(100)
+		expect(Rarities.ById[LiveEvents.QuietAnnounceRarity] ~= nil).toBeTruthy()
+		expect(S.Chance > 0 and S.Chance <= 1).toBeTruthy()
+	end)
+
+	it("Codes: gültiges Format, eindeutig, mit Belohnung", function()
+		local Codes = require(game:GetService("ServerScriptService").Server.Config.Codes)
+		expect(#Codes.List > 0).toBeTruthy()
+		for _, c in ipairs(Codes.List) do
+			expect(string.match(c.code, "^[A-Z0-9]+$") ~= nil).toBeTruthy()
+			expect(#c.code >= Codes.MinLength and #c.code <= Codes.MaxLength).toBeTruthy()
+			expect(Codes.ByCode[c.code]).toBe(c)
+			for id in pairs(c.rewards.boosts or {}) do
+				expect(Progression.BoostById[id] ~= nil).toBeTruthy()
+			end
+		end
+		-- Der Hinweis im Client verrät keine Codes
+		local GameConfig = require(Config.GameConfig)
+		for _, c in ipairs(Codes.List) do
+			expect(string.find(string.upper(GameConfig.Codes.Hint), c.code, 1, true)).toBe(nil)
+		end
+	end)
+
+	it("Abzeichen: eindeutig, gültige Bedingungen, Texte ohne Ziffern", function()
+		local Badges = require(Config.Badges)
+		expect(#Badges.List).toBe(6)
+		-- das erste Abzeichen bekommt jeder sofort beim ersten Besuch
+		expect(Badges.List[1].key).toBe("welcome")
+		expect(Badges.List[1].rule.kind).toBe("joined")
+		local ids = {}
+		for _, b in ipairs(Badges.List) do
+			expect(Badges.ByKey[b.key]).toBe(b)
+			expect(string.match(b.key, "^%a+$") ~= nil).toBeTruthy()
+			expect(string.match(b.color, "^#%x%x%x%x%x%x$") ~= nil).toBeTruthy()
+			expect(b.rule.min > 0).toBeTruthy()
+			local kinds =
+				{ joined = true, throws = true, distance = true, rarity = true, species = true, rebirths = true }
+			expect(kinds[b.rule.kind]).toBe(true)
+			-- Roblox ersetzt Ziffern in Abzeichen-Texten gern durch "#"
+			expect(string.find(b.name .. b.description, "%d")).toBe(nil)
+			expect(#b.name <= 50 and #b.description <= 1000).toBeTruthy()
+			-- auf Roblox angelegt (tools/roblox/badges.py): echte Abzeichen- und Bild-ID
+			expect(b.id > 0 and b.image > 0).toBeTruthy()
+			expect(b.id ~= b.image).toBeTruthy()
+			expect(ids[b.id]).toBe(nil)
+			ids[b.id] = true
+		end
+		-- "Legendärer Fund" heißt wirklich ab Legendär, "Tier-Sammler" ist erreichbar
+		expect(Badges.ByKey.legendary.rule.min).toBe(Rarities.ById.legendary.order)
+		expect(Badges.ByKey.collector.rule.min <= #Animals.List).toBeTruthy()
 	end)
 end)

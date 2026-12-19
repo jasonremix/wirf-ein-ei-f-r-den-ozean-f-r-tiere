@@ -1,5 +1,6 @@
 --!strict
--- Tierinventar: Hinzufügen, Ausrüsten, Sperren, Löschen, Evolution, Platzierung auf Stationen.
+-- Tierinventar: Hinzufügen, Ausrüsten, Sperren, Löschen, Evolution, Platzierung auf Stationen,
+-- Belohnungen des Tierlexikons.
 
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Animals = require(Shared.Config.Animals)
@@ -8,6 +9,8 @@ local Progression = require(Shared.Config.Progression)
 local GameConfig = require(Shared.Config.GameConfig)
 local Formulas = require(Shared.Logic.Formulas)
 local Stats = require(Shared.Logic.Stats)
+local Collection = require(Shared.Logic.Collection)
+local Worlds = require(Shared.Config.Worlds)
 local Actions = require(script.Parent.Actions)
 
 local PetActions = {}
@@ -23,6 +26,10 @@ function PetActions.give(profile: any, ctx: Actions.Ctx, animalId: string, evo: 
 	local uid = Actions.newPetUid(profile, ctx)
 	profile.pets[uid] = { id = animalId, evo = evo or 0, locked = false, equipped = false, t = ctx.now }
 	ctx.dirty("pets")
+	if not profile.discovered[animalId] then
+		profile.discovered[animalId] = true
+		ctx.dirty("discovered")
+	end
 	ctx.dirty("petCounter")
 	return uid, nil
 end
@@ -264,6 +271,31 @@ function PetActions.setAutoDelete(
 	profile.autoDelete[rarityId] = if enabled then true else nil
 	ctx.dirty("autoDelete")
 	return true, nil
+end
+
+------------------------------------------------------------------------------------------
+-- Tierlexikon
+------------------------------------------------------------------------------------------
+-- Holt die nächste erreichte Sammelstufe einer Welt ab (Gems, ab der letzten Stufe dauerhafter Münzbonus).
+function PetActions.claimCollection(profile: any, ctx: Actions.Ctx, worldId: string): (boolean, string?, any)
+	if type(worldId) ~= "string" or not Worlds.ById[worldId] then
+		return false, "Unbekannte Welt", nil
+	end
+	local st = Collection.status(profile, worldId)
+	if not st.nextTier then
+		return false, "Alle Belohnungen dieser Welt sind schon abgeholt", nil
+	end
+	if not st.claimable then
+		return false, string.format("Finde erst %d von %d Tierarten", st.nextNeed or st.total, st.total), nil
+	end
+	local tier = st.nextTier :: number
+	local gems, coinBonus = Collection.reward(worldId, tier)
+	profile.collection[worldId] = tier
+	ctx.dirty("collection")
+	Actions.addGems(profile, ctx, gems)
+	return true,
+		nil,
+		{ world = worldId, tier = tier, gems = gems, coinBonus = coinBonus, found = st.found, total = st.total }
 end
 
 return PetActions

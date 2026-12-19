@@ -31,7 +31,7 @@ function WorldsPanel.def()
 			local info: { [string]: any } = {}
 			local focus: string? = nil
 			local grid = Kit.frame(body, { name = "Grid", size = UDim2.fromScale(1, 1) })
-			Kit.grid(grid, Vector2.new(318, 246), 12)
+			Kit.grid(grid, Vector2.new(312, 240), 10) -- 3 × 2 Karten passen ins Fenster
 			local refresh: (any?) -> ()
 
 			local lastLoad = 0
@@ -111,7 +111,7 @@ function WorldsPanel.def()
 					end
 					Kit.label(card, reqText, {
 						name = "Requirements",
-						size = UDim2.new(1, -16, 0, 66),
+						size = UDim2.new(1, -16, 0, 58),
 						pos = UDim2.fromOffset(8, 128),
 						textSize = 13,
 						font = Theme.FontBody,

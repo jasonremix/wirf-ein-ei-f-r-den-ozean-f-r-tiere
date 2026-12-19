@@ -1,0 +1,14 @@
+{
+  "name": "wirf-ein-ei-trailer",
+  "private": true,
+  "type": "module",
+  "description": "Cinematic 9:16 trailer, rendered from code (motion-reel)",
+  "dependencies": {
+    "opentype.js": "^2.0.2",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@fontsource/fredoka-one": "^5.3.1",
+    "@fontsource/montserrat": "^5.3.1"
+  }
+}

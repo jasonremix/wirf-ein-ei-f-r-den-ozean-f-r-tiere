@@ -9,12 +9,15 @@ local Animals = require(Shared.Config.Animals)
 local Rarities = require(Shared.Config.Rarities)
 local Progression = require(Shared.Config.Progression)
 local Format = require(Shared.Logic.Format)
+local Collection = require(Shared.Logic.Collection)
 local AnimalModels = require(Shared.Visual.AnimalModels)
 
 local Theme = require(script.Parent.Theme)
 local Kit = require(script.Parent.Kit)
 local Root = require(script.Parent.Root)
+local Fx = require(script.Parent.Fx)
 local Sound = require(script.Parent.Parent.Core.Sound)
+local State = require(script.Parent.Parent.Core.State)
 
 local C = Theme.Colors
 local Notify = {}
@@ -296,7 +299,7 @@ end
 ------------------------------------------------------------------------------------------
 -- Aufsteigende Texte (Münzen, Weite)
 ------------------------------------------------------------------------------------------
-function Notify.float(text: string, color: Color3?, offset: Vector2?)
+function Notify.float(text: string, color: Color3?, offset: Vector2?): TextLabel
 	local layer = Root.layer("Toasts")
 	local o = offset or Vector2.new(0, 0)
 	local l = Kit.label(layer, text, {
@@ -313,6 +316,7 @@ function Notify.float(text: string, color: Color3?, offset: Vector2?)
 	task.delay(1.45, function()
 		l:Destroy()
 	end)
+	return l
 end
 
 ------------------------------------------------------------------------------------------
@@ -354,7 +358,7 @@ function Notify.hatch(result: any)
 	end
 	local card = Kit.frame(h, {
 		name = "HatchCard",
-		size = UDim2.fromOffset(290, 200),
+		size = UDim2.fromOffset(290, 214),
 		color = C.panel,
 		radius = 16,
 		stroke = rColor,
@@ -363,7 +367,13 @@ function Notify.hatch(result: any)
 	})
 	local top = Kit.frame(card, { size = UDim2.new(1, 0, 0, 34), color = rColor })
 	Kit.corner(top, 14)
-	Kit.label(top, rarity.name:upper(), { size = UDim2.fromScale(1, 1), textSize = 20, color = C.white, stroke = true })
+	Kit.label(top, (if hatch.new then "NEU! • " else "") .. Format.upper(rarity.name), {
+		name = "Rarity",
+		size = UDim2.fromScale(1, 1),
+		textSize = 20,
+		color = C.white,
+		stroke = true,
+	})
 	local vf = Kit.viewport(card, nil, {
 		size = UDim2.fromOffset(110, 110),
 		pos = UDim2.fromOffset(6, 40),
@@ -389,6 +399,15 @@ function Notify.hatch(result: any)
 	end
 	if (result.tokens or 0) > 0 then
 		Kit.label(info, "🎉 +" .. Format.number(result.tokens), { textSize = 16, align = "left", order = 5 })
+	end
+	if type(result.luck) == "number" then
+		Kit.label(info, "🍀 " .. Format.multiplier(result.luck) .. " Glück", {
+			name = "Luck",
+			textSize = 16,
+			align = "left",
+			order = 6,
+			color = Theme.darken(C.green, 0.35),
+		})
 	end
 	local note = ""
 	if hatch.autoDeleted then
@@ -420,42 +439,218 @@ function Notify.hatch(result: any)
 	return card
 end
 
--- Große Enthüllung für sehr seltene Funde
-function Notify.bigReveal(animalId: string, evo: number?, subtitle: string?)
-	local animal = Animals.ById[animalId]
+------------------------------------------------------------------------------------------
+-- Große Enthüllung (neue Art oder sehr seltener Fund): Vollbild mit Strahlen, Tier, Name,
+-- Seltenheit, Einkommen, Glück, "NEU!" und Konfetti. Ein Tippen irgendwo überspringt sie.
+------------------------------------------------------------------------------------------
+export type RevealOpts = {
+	animal: string,
+	evo: number?,
+	subtitle: string?,
+	isNew: boolean?,
+	luck: number?, -- Wurfglück
+	income: number?, -- Münzen pro Sekunde auf einer Station
+	duration: number?, -- schließt danach von selbst
+}
+
+local revealClose: (() -> ())? = nil
+local revealCount = 0
+
+function Notify.revealOpen(): boolean
+	return revealClose ~= nil
+end
+
+function Notify.reveal(o: RevealOpts): (() -> ())?
+	local animal = Animals.ById[o.animal]
 	if not animal then
-		return
+		return nil
 	end
+	if revealClose then
+		revealClose()
+	end
+	revealCount += 1
 	local rarity = Rarities.ById[animal.rarity]
-	local evoDef = Progression.Evolution[(evo or 0) + 1]
+	local color = Theme.hex(rarity.color)
+	if math.max(color.R, color.G, color.B) < 0.4 then
+		color = Color3.fromRGB(200, 120, 255) -- dunkle Seltenheiten leuchten violett
+	end
+	local evoDef = Progression.Evolution[(o.evo or 0) + 1]
 	local title = animal.name
-	if evo and evo > 0 and evoDef then
+	if o.evo and o.evo > 0 and evoDef then
 		title = evoDef.name .. " " .. title
 	end
-	Notify.popup({
-		title = rarity.name .. "!",
-		icon = "✨",
-		color = Theme.hex(rarity.color),
-		width = 460,
-		height = 420,
-		build = function(body)
-			local vf = Kit.viewport(body, nil, {
-				size = UDim2.new(1, 0, 1, -44),
-				z = body.ZIndex + 1,
-			})
-			Kit.setViewportModel(vf, AnimalModels.build(animalId, evo or 0), 200)
-			Kit.label(body, title .. (if subtitle then "\n" .. subtitle else ""), {
-				size = UDim2.new(1, 0, 0, 44),
-				pos = UDim2.new(0, 0, 1, -44),
-				textSize = 22,
-				scaled = true,
-				color = Theme.hex(rarity.color),
-				stroke = true,
-				z = body.ZIndex + 1,
-			})
-		end,
-		buttons = { { text = "Wunderbar!", color = C.green } },
+	local screen = Kit.new("TextButton", {
+		Name = "Reveal",
+		Text = "",
+		AutoButtonColor = false,
+		Size = UDim2.fromScale(1, 1),
+		BackgroundColor3 = Color3.new(0, 0, 0),
+		BackgroundTransparency = 0.3,
+		BorderSizePixel = 0,
+		ZIndex = 60,
+	}, Root.layer("Popups"))
+
+	-- Lichtstrahlen in der Seltenheitsfarbe
+	local rays = Kit.frame(screen, {
+		name = "Rays",
+		size = UDim2.fromOffset(980, 980),
+		pos = UDim2.fromScale(0.5, 0.4),
+		anchor = Vector2.new(0.5, 0.5),
+		z = 61,
 	})
+	for i = 1, 12 do
+		local ray = Kit.frame(rays, {
+			name = "Ray",
+			size = UDim2.fromOffset(64, 980),
+			pos = UDim2.fromScale(0.5, 0.5),
+			anchor = Vector2.new(0.5, 0.5),
+			color = color,
+			transparency = 0.8,
+			z = 61,
+		})
+		ray.Rotation = i * 15
+	end
+	Kit.tween(rays, 9, { Rotation = 100 }, Enum.EasingStyle.Linear)
+
+	-- Das Tier
+	local vf = Kit.viewport(screen, nil, {
+		name = "Model",
+		size = UDim2.fromOffset(320, 320),
+		pos = UDim2.fromScale(0.5, 0.4),
+		anchor = Vector2.new(0.5, 0.5),
+		z = 63,
+	})
+	Kit.setViewportModel(vf, AnimalModels.build(o.animal, o.evo or 0), 200)
+	local pop = Kit.new("UIScale", { Scale = 0.3 }, vf)
+	Kit.tween(pop, 0.45, { Scale = 1 }, Enum.EasingStyle.Back)
+
+	if o.isNew then
+		local badge = Kit.label(screen, "NEU!", {
+			name = "New",
+			size = UDim2.fromOffset(130, 48),
+			pos = UDim2.new(0.5, 150, 0.4, -140),
+			anchor = Vector2.new(0.5, 0.5),
+			textSize = 38,
+			color = Color3.fromRGB(255, 228, 60),
+			stroke = Color3.fromRGB(200, 40, 40),
+			z = 65,
+		})
+		badge.Rotation = 14
+		local bs = Kit.new("UIScale", { Scale = 2 }, badge)
+		Kit.tween(bs, 0.35, { Scale = 1 }, Enum.EasingStyle.Back)
+	end
+
+	-- Texte unter dem Tier
+	local info = Kit.frame(screen, {
+		name = "Info",
+		size = UDim2.fromOffset(640, 170),
+		pos = UDim2.new(0.5, 0, 0.4, 160),
+		anchor = Vector2.new(0.5, 0),
+		z = 64,
+	})
+	Kit.list(info, "y", 2, Enum.HorizontalAlignment.Center)
+	Kit.label(info, title, {
+		name = "Name",
+		size = UDim2.new(1, 0, 0, 56),
+		textSize = 52,
+		scaled = true,
+		color = C.white,
+		stroke = true,
+		order = 1,
+		z = 64,
+	})
+	Kit.label(info, Format.upper(rarity.name), {
+		name = "Rarity",
+		size = UDim2.new(1, 0, 0, 34),
+		textSize = 30,
+		color = color,
+		stroke = true,
+		order = 2,
+		z = 64,
+	})
+	local parts = {}
+	if o.income and o.income > 0 then
+		table.insert(parts, "🪙 " .. Format.number(o.income) .. "/s")
+	end
+	if o.luck then
+		table.insert(parts, "🍀 " .. Format.multiplier(o.luck) .. " Glück")
+	end
+	if #parts > 0 then
+		Kit.label(info, table.concat(parts, "   •   "), {
+			name = "Stats",
+			size = UDim2.new(1, 0, 0, 30),
+			textSize = 26,
+			color = C.white,
+			stroke = true,
+			order = 3,
+			z = 64,
+		})
+	end
+	if o.subtitle then
+		Kit.label(info, o.subtitle, {
+			name = "Subtitle",
+			size = UDim2.new(1, 0, 0, 26),
+			textSize = 20,
+			color = Theme.lighten(color, 0.4),
+			stroke = true,
+			order = 4,
+			z = 64,
+		})
+	end
+	if o.isNew and State.data then
+		-- Freischaltmoment: Fortschritt im Tierlexikon dieser Welt
+		local found, total = Collection.found(State.data, animal.world)
+		if not Collection.isDiscovered(State.data, animal.id) then
+			found += 1 -- Datenabgleich noch unterwegs
+		end
+		Kit.label(info, string.format("📖 Neu im Lexikon  •  %d / %d", found, total), {
+			name = "Index",
+			size = UDim2.new(1, 0, 0, 26),
+			textSize = 22,
+			color = Theme.hex("#E2D4FF"),
+			stroke = true,
+			order = 5,
+			z = 64,
+		})
+	end
+	Kit.label(screen, "Zum Überspringen tippen", {
+		name = "Skip",
+		size = UDim2.new(1, 0, 0, 26),
+		pos = UDim2.new(0, 0, 1, -42),
+		textSize = 20,
+		color = C.white,
+		stroke = true,
+		z = 64,
+	})
+
+	-- Konfetti
+	Fx.confetti(screen, if rarity.order >= 5 or o.isNew then 36 else 18, 62, revealCount * 7919)
+
+	local closed = false
+	local function close()
+		if closed then
+			return
+		end
+		closed = true
+		closers[close] = nil
+		if revealClose == close then
+			revealClose = nil
+		end
+		if screen.Parent then
+			screen:Destroy()
+		end
+	end
+	closers[close] = true
+	revealClose = close
+	screen.MouseButton1Click:Connect(close)
+	Sound.jingle({ 0, 4, 7, 12 }, 0.07, 0.45)
+	task.delay(o.duration or 4.5, close)
+	return close
+end
+
+-- Große Enthüllung für sehr seltene Funde und Entwicklungen
+function Notify.bigReveal(animalId: string, evo: number?, subtitle: string?)
+	Notify.reveal({ animal = animalId, evo = evo, subtitle = subtitle, duration = 6 })
 end
 
 function Notify.levelUp(level: number, gems: number?)

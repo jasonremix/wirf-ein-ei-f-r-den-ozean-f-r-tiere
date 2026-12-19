@@ -28,7 +28,7 @@ export type Product = {
 local gamepasses: { Gamepass } = {
 	{
 		key = "vip",
-		id = 0,
+		id = 2126130770,
 		name = "VIP",
 		description = "+25 % Münzen, doppelte tägliche Gems, VIP-Titel, VIP-Lounge und goldener Chat-Tag.",
 		robux = 399,
@@ -36,7 +36,7 @@ local gamepasses: { Gamepass } = {
 	},
 	{
 		key = "doubleCoins",
-		id = 0,
+		id = 2124068837,
 		name = "2x Münzen",
 		description = "Verdoppelt alle Münzen aus Würfen und Tieren.",
 		robux = 249,
@@ -44,7 +44,7 @@ local gamepasses: { Gamepass } = {
 	},
 	{
 		key = "superLuck",
-		id = 0,
+		id = 2124182787,
 		name = "Super-Glück",
 		description = "+50 % Glück beim Schlüpfen.",
 		robux = 299,
@@ -52,7 +52,7 @@ local gamepasses: { Gamepass } = {
 	},
 	{
 		key = "petStorage",
-		id = 0,
+		id = 2125599205,
 		name = "+150 Tierplätze",
 		description = "Mehr Platz im Tierinventar.",
 		robux = 149,
@@ -60,7 +60,7 @@ local gamepasses: { Gamepass } = {
 	},
 	{
 		key = "extraEquip",
-		id = 0,
+		id = 2126796572,
 		name = "+3 Tiere ausrüsten",
 		description = "Rüste drei zusätzliche Tiere gleichzeitig aus.",
 		robux = 349,
@@ -68,7 +68,7 @@ local gamepasses: { Gamepass } = {
 	},
 	{
 		key = "autoCollect",
-		id = 0,
+		id = 2124043041,
 		name = "Auto-Einsammeln",
 		description = "Tiereinkommen landet automatisch in deiner Geldbörse.",
 		robux = 99,
@@ -76,7 +76,7 @@ local gamepasses: { Gamepass } = {
 	},
 	{
 		key = "autoThrow",
-		id = 0,
+		id = 2123911059,
 		name = "Auto-Wurf",
 		description = "Das Katapult lädt und wirft automatisch mit perfektem Timing.",
 		robux = 199,
@@ -84,7 +84,7 @@ local gamepasses: { Gamepass } = {
 	},
 	{
 		key = "fastReload",
-		id = 0,
+		id = 2123886968,
 		name = "Schnelles Nachladen",
 		description = "-35 % Nachladezeit des Katapults.",
 		robux = 149,
@@ -92,7 +92,7 @@ local gamepasses: { Gamepass } = {
 	},
 	{
 		key = "offlinePro",
-		id = 0,
+		id = 2123789134,
 		name = "Offline-Profi",
 		description = "100 % Offline-Einnahmen und +12 Stunden Speicher.",
 		robux = 129,
@@ -103,7 +103,7 @@ local gamepasses: { Gamepass } = {
 local products: { Product } = {
 	{
 		key = "gems_small",
-		id = 0,
+		id = 3746658469,
 		name = "Handvoll Gems",
 		description = "120 Gems",
 		robux = 49,
@@ -112,7 +112,7 @@ local products: { Product } = {
 	},
 	{
 		key = "gems_medium",
-		id = 0,
+		id = 3746658475,
 		name = "Beutel Gems",
 		description = "650 Gems",
 		robux = 199,
@@ -121,7 +121,7 @@ local products: { Product } = {
 	},
 	{
 		key = "gems_large",
-		id = 0,
+		id = 3746658490,
 		name = "Truhe Gems",
 		description = "1.500 Gems",
 		robux = 399,
@@ -130,7 +130,7 @@ local products: { Product } = {
 	},
 	{
 		key = "gems_huge",
-		id = 0,
+		id = 3746658499,
 		name = "Schatz an Gems",
 		description = "4.000 Gems",
 		robux = 899,
@@ -139,7 +139,7 @@ local products: { Product } = {
 	},
 	{
 		key = "coins_pack",
-		id = 0,
+		id = 3746658511,
 		name = "Münzregen",
 		description = "Münzen im Wert von 30 Minuten Einkommen.",
 		robux = 79,
@@ -149,7 +149,7 @@ local products: { Product } = {
 	},
 	{
 		key = "luck_pack",
-		id = 0,
+		id = 3746658522,
 		name = "Glücks-Paket",
 		description = "3 Glückstränke (je 2x Glück für 15 Minuten).",
 		robux = 99,

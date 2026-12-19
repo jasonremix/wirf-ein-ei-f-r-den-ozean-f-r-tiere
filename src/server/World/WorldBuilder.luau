@@ -11,8 +11,11 @@ local Worlds = require(Shared.Config.Worlds)
 local Layout = require(Shared.Logic.Layout)
 local Ballistics = require(Shared.Logic.Ballistics)
 local Format = require(Shared.Logic.Format)
+local WorldLooks = require(Shared.Config.WorldLooks)
 local Util = require(Shared.Visual.Util)
 local Props = require(Shared.Visual.Props)
+local Landscape = require(Shared.Visual.Landscape)
+local TerrainKit = require(Shared.Visual.TerrainKit)
 local DecorationModels = require(Shared.Visual.DecorationModels)
 local RNG = require(Shared.Logic.RNG)
 
@@ -33,8 +36,22 @@ local function part(parent: Instance, opts: Util.PartOpts): BasePart
 	return Util.part(parent, opts)
 end
 
-local function placeProp(parent: Instance, kind: string, cf: CFrame, scale: number, variant: number)
-	local m = Props.build(kind, scale, variant)
+-- Lange Teile (Stege, Schwimmerleinen) in Stücke ≤ 2000 Studs zerlegen (Roblox-Grenze 2048)
+local function strip(parent: Instance, opts: Util.PartOpts, length: number, axis: string)
+	local n = math.max(1, math.ceil(length / 2000))
+	local seg = length / n
+	local size = opts.size :: Vector3
+	for k = 0, n - 1 do
+		local off = (k + 0.5) * seg - length / 2
+		local o = table.clone(opts)
+		o.size = if axis == "x" then Vector3.new(seg, size.Y, size.Z) else Vector3.new(size.X, size.Y, seg)
+		o.cf = (opts.cf :: CFrame) * CFrame.new(if axis == "x" then off else 0, 0, if axis == "z" then off else 0)
+		part(parent, o)
+	end
+end
+
+local function placeProp(parent: Instance, kind: string, cf: CFrame, scale: number, variant: number, look: any?)
+	local m = Props.build(kind, scale, variant, look)
 	m:PivotTo(cf)
 	m.Parent = parent
 end
@@ -67,35 +84,160 @@ end
 ------------------------------------------------------------------------------------------
 -- Ozean
 ------------------------------------------------------------------------------------------
-local function buildOcean(zone: Model, world: any, ox: number)
+-- Ausdehnung der Meeresfläche einer Zone (breiter als die Wurfbahn, damit kein Rand sichtbar ist)
+local SEA_HALF_X = Layout.OceanHalfWidth + 500
+local SEA_MIN_Z = Layout.OceanMinZ - 400
+local SEA_MAX_Z = 3100
+local TOWN_HALF = Layout.TownWidth / 2
+local WATER_DEPTH = 12
+
+-- Große, flache Fläche aus Kacheln (Teile dürfen höchstens 2048 Studs lang sein)
+local function tiledPlane(
+	parent: Instance,
+	name: string,
+	ox: number,
+	top: number,
+	thick: number,
+	color: Color3,
+	mat: Enum.Material,
+	transparency: number?
+)
+	local width = SEA_HALF_X * 2
+	local depth = SEA_MAX_Z - SEA_MIN_Z
+	local nx, nz = math.ceil(width / 2000), math.ceil(depth / 2000)
+	for i = 0, nx - 1 do
+		for j = 0, nz - 1 do
+			local sx, sz = width / nx, depth / nz
+			local plane = part(parent, {
+				name = name,
+				size = Vector3.new(sx, thick, sz),
+				cf = CFrame.new(ox - width / 2 + sx * (i + 0.5), top - thick / 2, SEA_MIN_Z + sz * (j + 0.5)),
+				color = color,
+				material = mat,
+				transparency = transparency or 0,
+				shadow = false,
+			})
+			plane.CanQuery = true
+		end
+	end
+end
+
+local function buildOcean(zone: Model, world: any, look: any, ox: number, rng: any)
 	local ocean = Instance.new("Folder")
 	ocean.Name = "Ocean"
 	ocean.Parent = zone
-	local depth = Layout.OceanMaxZ - Layout.OceanMinZ
-	local tiles = math.ceil(depth / 2000)
-	local tileDepth = depth / tiles
-	local width = Layout.OceanHalfWidth * 2
-	for i = 0, tiles - 1 do
-		local z = Layout.OceanMinZ + tileDepth * (i + 0.5)
-		local water = part(ocean, {
-			name = "Water",
-			size = Vector3.new(width, 4, tileDepth),
-			cf = CFrame.new(ox, -2, z),
-			color = Util.color(world.oceanColor),
-			material = Util.material(world.oceanMaterial, Enum.Material.Glass),
-			transparency = world.oceanTransparency or 0.25,
-			shadow = false,
-		})
-		water.CanQuery = true
-		part(ocean, {
-			name = "Seabed",
-			size = Vector3.new(width, 4, tileDepth),
-			cf = CFrame.new(ox, -34, z),
-			color = Util.color(world.oceanColor2 or world.oceanColor):Lerp(Color3.new(0, 0, 0), 0.35),
-			material = Enum.Material.Sand,
-			collide = true,
-			shadow = false,
-		})
+	-- unsichtbarer Boden: wer durchfällt, landet hier und wird zurückgebracht
+	tiledPlane(ocean, "Seabed", ox, -40, 4, Color3.new(0, 0, 0), Enum.Material.SmoothPlastic, 1)
+	for _, d in ipairs(ocean:GetChildren()) do
+		(d :: BasePart).CanCollide = true
+	end
+	local style = look.oceanStyle
+	local depth = SEA_MAX_Z - SEA_MIN_Z
+	if style == "water" then
+		-- echtes Terrain-Wasser mit Wellen (Farbe/Wellen stellt der Client je Welt ein)
+		TerrainKit.block(
+			CFrame.new(ox, -WATER_DEPTH / 2, (SEA_MIN_Z + SEA_MAX_Z) / 2),
+			Vector3.new(SEA_HALF_X * 2, WATER_DEPTH, depth),
+			Enum.Material.Water
+		)
+		-- Lagune: heller Grund unter Hub und Inselreihe, darum eine zweite, tiefere Stufe
+		local mat = Util.material(look.shallowMaterial, Enum.Material.Sand)
+		-- Terrain-Farben gelten weltweit; jede Wasserwelt hat deshalb ihr eigenes Grund-Material
+		TerrainKit.setColor(mat, Util.color(look.shallow))
+		local span = Layout.TownWidth
+		local _, _, hz = Layout.hubCenter(Layout.worldIndexAt(ox))
+		local z0, z1 = hz - Layout.HubSize.z / 2 - 45, 110
+		TerrainKit.roundedSlab(ox, (z0 + z1) / 2, span + 120, z1 - z0, 60, -WATER_DEPTH, -4, mat)
+		TerrainKit.roundedSlab(ox, (z0 + z1) / 2, span + 260, z1 - z0 + 140, 120, -WATER_DEPTH, -8, mat)
+		return
+	end
+	local sea = look.sea or { world.oceanColor, world.oceanColor2, world.oceanColor2 }
+	if style == "lava" then
+		tiledPlane(ocean, "Water", ox, 0, 1, Util.color(sea[1]), Enum.Material.Neon)
+		-- erstarrte Krusten treiben auf der Lava
+		for _ = 1, 160 do
+			local r = 5 + rng:next() * 16
+			local x = ox + (rng:next() - 0.5) * SEA_HALF_X * 1.9
+			local z = SEA_MIN_Z + 200 + rng:next() * (depth - 300)
+			part(ocean, {
+				name = "Crust",
+				shape = "cylinder",
+				size = Vector3.new(0.6, r * 2, r * (1.4 + rng:next() * 0.8)),
+				cf = CFrame.new(x, 0.15, z) * CFrame.Angles(0, rng:next() * 6, 0) * Util.vcyl(),
+				color = Util.color(sea[3]),
+				material = Enum.Material.CrackedLava,
+				shadow = false,
+			})
+		end
+		for _ = 1, 40 do
+			local r = 1.5 + rng:next() * 2.5
+			part(ocean, {
+				name = "Bubble",
+				shape = "ball",
+				size = Vector3.new(r, r, r),
+				cf = CFrame.new(ox + (rng:next() - 0.5) * TOWN_HALF * 2, -r * 0.2, 40 + rng:next() * 2400),
+				color = Util.color(sea[2]),
+				material = Enum.Material.Neon,
+				shadow = false,
+			})
+		end
+	elseif style == "clouds" then
+		tiledPlane(ocean, "Water", ox, 0, 1, Util.color(sea[1]), Enum.Material.SmoothPlastic)
+		tiledPlane(ocean, "CloudShade", ox, -3, 1, Util.color(sea[3]), Enum.Material.SmoothPlastic)
+		-- Wolkenbuckel: groß an den Rändern, klein in der Wurfbahn (dort schlüpfen die Eier)
+		for _ = 1, 260 do
+			local x = (rng:next() - 0.5) * SEA_HALF_X * 1.95
+			local lane = math.abs(x) < TOWN_HALF + 100
+			local r = if lane then 2.5 + rng:next() * 3 else 7 + rng:next() * 12
+			local z = SEA_MIN_Z + 300 + rng:next() * (depth - 400)
+			part(ocean, {
+				name = "Puff",
+				shape = "ball",
+				size = Vector3.new(r * 2, r * 2, r * 2),
+				cf = CFrame.new(ox + x, -r * (if lane then 0.7 else 0.5), z),
+				color = if rng:next() < 0.5 then Util.color(sea[1]) else Util.color(sea[2]),
+				material = Enum.Material.SmoothPlastic,
+				shadow = false,
+			})
+		end
+	else -- "cosmos"
+		local plane = Instance.new("Folder")
+		plane.Name = "Cosmos"
+		plane.Parent = ocean
+		tiledPlane(plane, "Water", ox, 0, 1, Util.color(sea[1]), Enum.Material.Glass)
+		for _, d in ipairs(plane:GetChildren()) do
+			(d :: BasePart).Reflectance = 0.25
+		end
+		-- Nebel und Sternenstaub direkt unter der Oberfläche
+		for _ = 1, 44 do
+			local s = 60 + rng:next() * 160
+			part(ocean, {
+				name = "Nebula",
+				shape = "ellipsoid",
+				size = Vector3.new(s, 2, s * (0.4 + rng:next() * 0.6)),
+				cf = CFrame.new(
+					ox + (rng:next() - 0.5) * SEA_HALF_X * 1.8,
+					-0.6,
+					SEA_MIN_Z + 300 + rng:next() * (depth - 400)
+				) * CFrame.Angles(0, rng:next() * 6, 0),
+				color = if rng:next() < 0.5 then Util.color(sea[2]) else Util.color("#B45CFF"),
+				material = Enum.Material.Neon,
+				transparency = 0.82,
+				shadow = false,
+			})
+		end
+		for _ = 1, 260 do
+			local s = 0.5 + rng:next() * 1.1
+			part(ocean, {
+				name = "Star",
+				shape = "ball",
+				size = Vector3.new(s, s, s),
+				cf = CFrame.new(ox + (rng:next() - 0.5) * TOWN_HALF * 2, 0.05, rng:next() * 2600),
+				color = if rng:next() < 0.7 then Util.color("#FFFFFF") else Util.color(sea[3]),
+				material = Enum.Material.Neon,
+				shadow = false,
+			})
+		end
 	end
 end
 
@@ -108,12 +250,12 @@ local function buildBuoys(zone: Model, ox: number)
 	local folder = Instance.new("Folder")
 	folder.Name = "DistanceMarkers"
 	folder.Parent = zone
-	local startZ = 60 -- durchschnittliche Abwurflinie der Katapulte
+	local startZ = Layout.CoastZ -- Küstenlinie: hier beginnt die Messung (0 m)
 	for i, meters in ipairs(MARKERS) do
 		local studs = Ballistics.visualDistance(meters, GameConfig.Throw.VisualScale, GameConfig.Throw.VisualDivisor)
 		local z = startZ + studs
 		if z < Layout.OceanMaxZ - 40 then
-			local count = 7
+			local count = 2 * math.floor(Layout.OceanHalfWidth / 320) + 1
 			for j = 0, count - 1 do
 				local x = ox + (j - (count - 1) / 2) * (Layout.OceanHalfWidth * 2 - 200) / (count - 1)
 				placeProp(
@@ -135,16 +277,15 @@ local function buildBuoys(zone: Model, ox: number)
 			gui.Name = "MarkerLabel"
 			Util.text(gui, Format.distance(meters), { color = Color3.fromRGB(255, 250, 220), stroke = 0 })
 			-- Linie aus Schwimmern quer über die Wurfbahn
-			local line = part(folder, {
+			strip(folder, {
 				name = "Line",
 				size = Vector3.new(Layout.OceanHalfWidth * 2 - 200, 0.3, 0.6),
-				cf = CFrame.new(ox, 0.05, z),
+				cf = CFrame.new(ox, 0.3, z),
 				color = Color3.fromRGB(255, 255, 255),
 				material = Enum.Material.SmoothPlastic,
-				transparency = 0.5,
+				transparency = 0.45,
 				shadow = false,
-			})
-			line.CanQuery = false
+			}, Layout.OceanHalfWidth * 2 - 200, "x")
 		end
 	end
 end
@@ -381,32 +522,20 @@ local function buildHub(zone: Model, world: any, index: number, rng: any): ({ [s
 	hub.Parent = zone
 	local hx, hy, hz = Layout.hubCenter(index)
 	local sx, sz = Layout.HubSize.x, Layout.HubSize.z
-	local groundColor = Util.color(world.groundColor)
-	local topColor = Util.color(world.groundTopColor)
-	local topMat = Util.material(world.groundTopMaterial, Enum.Material.Grass)
-	part(hub, {
-		name = "Beach",
-		size = Vector3.new(sx + 24, 3, sz + 24),
-		cf = CFrame.new(hx, -0.6, hz),
-		color = groundColor,
-		material = Util.material(world.groundMaterial, Enum.Material.Sand),
-		collide = true,
-	})
-	part(hub, {
-		name = "Ground",
-		size = Vector3.new(sx, 10, sz),
-		cf = CFrame.new(hx, hy - 5.5, hz),
-		color = groundColor,
-		material = Util.material(world.groundMaterial, Enum.Material.Sand),
-		collide = true,
-	})
-	part(hub, {
-		name = "Grass",
-		size = Vector3.new(sx - 4, 1, sz - 4),
-		cf = CFrame.new(hx, hy - 0.5, hz),
-		color = topColor,
-		material = topMat,
-		collide = true,
+	local look = WorldLooks[world.id] or WorldLooks.tropical
+	Landscape.island(hub, {
+		name = "Landform",
+		cx = hx,
+		cz = hz,
+		w = sx,
+		d = sz,
+		top = hy,
+		radius = 24,
+		beach = 9,
+		look = look,
+		rng = rng,
+		detail = 0.8,
+		details = 6,
 	})
 	part(hub, {
 		name = "Plaza",
@@ -533,18 +662,35 @@ local function buildHub(zone: Model, world: any, index: number, rng: any): ({ [s
 	})
 	inside:SetAttribute("VipTarget", true)
 
-	-- Requisiten auf dem Hub
-	local theme = Props.Themes[world.props] or Props.Themes.palms
-	for i = 1, 14 do
+	-- Pflanzen am Hub-Rand: große Gewächse und kleine Büsche im Wechsel
+	for i = 1, 18 do
 		local edgeX = if i % 2 == 0 then -1 else 1
-		local x = hx + edgeX * (sx / 2 - 6 - rng:next() * 6)
-		local z = hz + (rng:next() - 0.5) * (sz - 20)
+		local x = hx + edgeX * (sx / 2 - 5 - rng:next() * 7)
+		local z = hz + (rng:next() - 0.5) * (sz - 26)
+		local tall = i % 3 == 0
 		placeProp(
 			hub,
-			theme[(i % #theme) + 1],
+			Landscape.pick(if tall then look.tall else look.flora, rng),
 			CFrame.new(x, hy, z) * CFrame.Angles(0, rng:next() * 6, 0),
-			0.8 + rng:next() * 0.5,
-			rng:next()
+			if tall then 0.9 + rng:next() * 0.4 else 0.9 + rng:next() * 0.5,
+			rng:next(),
+			look
+		)
+	end
+	-- Blumen und Gras rund um die Plaza
+	for i = 1, 12 do
+		local a = (i + 0.5) / 12 * math.pi * 2
+		local r = 41 + rng:next() * 3
+		if math.abs(math.cos(a) * r) < 11 then
+			continue -- Weg nach Norden und Spawn im Süden freihalten
+		end
+		placeProp(
+			hub,
+			if i % 2 == 0 then "flowers" else "grass",
+			CFrame.new(hx + math.cos(a) * r, hy, hz + math.sin(a) * r) * CFrame.Angles(0, rng:next() * 6, 0),
+			1,
+			rng:next(),
+			look
 		)
 	end
 	return portals, boards
@@ -553,7 +699,10 @@ end
 ------------------------------------------------------------------------------------------
 -- Steg, Brücken und freie Grundstücke
 ------------------------------------------------------------------------------------------
-local function buildBoardwalk(zone: Model, index: number): { [number]: Model }
+local function buildBoardwalk(zone: Model, index: number, look: any, rng: any): { [number]: Model }
+	-- Inselstadt: hinter jeder Inselreihe ein Steg, in der Mitte ein Längssteg bis zum Hafen.
+	-- Brücken zu den Inseln baut IslandBuilder (nur für bewohnte Grundstücke).
+	local _ = rng
 	local folder = Instance.new("Model")
 	folder.Name = "Boardwalk"
 	folder.Parent = zone
@@ -561,33 +710,56 @@ local function buildBoardwalk(zone: Model, index: number): { [number]: Model }
 	local y = GameConfig.IslandHeight
 	local wood = Color3.fromRGB(165, 120, 75)
 	local dark = Color3.fromRGB(110, 80, 50)
-	local span = GameConfig.MaxPlots * GameConfig.PlotSpacing
-	part(folder, {
-		name = "Walk",
-		size = Vector3.new(span, 1.2, Layout.BoardwalkWidth),
-		cf = CFrame.new(ox, y - 0.6, Layout.BoardwalkZ),
-		color = wood,
-		material = Enum.Material.WoodPlanks,
-		collide = true,
-	})
-	for i = 0, math.floor(span / 40) do
-		local x = ox - span / 2 + i * 40
-		for _, dz in ipairs({ -1, 1 }) do
-			part(folder, {
-				name = "Pile",
-				shape = "cylinder",
-				size = Vector3.new(y + 6, 1.2, 1.2),
-				cf = CFrame.new(x, (y - 6) / 2, Layout.BoardwalkZ + dz * (Layout.BoardwalkWidth / 2 - 0.6))
-					* Util.vcyl(),
-				color = dark,
-				material = Enum.Material.Wood,
-			})
+	local span = Layout.TownWidth + 40
+	local spineX = ox + GameConfig.PlotSpacing / 2 -- zwischen den beiden mittleren Spalten
+	local function piles(x0: number, z0: number, x1: number, z1: number, along: string)
+		local len = if along == "x" then x1 - x0 else z1 - z0
+		for k = 0, math.floor(len / 120) do
+			for _, d in ipairs({ -1, 1 }) do
+				local off = d * (Layout.BoardwalkWidth / 2 - 0.6)
+				local px = if along == "x" then x0 + k * 120 else x0 + off
+				local pz = if along == "x" then z0 + off else z0 + k * 120
+				part(folder, {
+					name = "Pile",
+					shape = "cylinder",
+					size = Vector3.new(y + 6, 1.2, 1.2),
+					cf = CFrame.new(px, (y - 6) / 2, pz) * Util.vcyl(),
+					color = dark,
+					material = Enum.Material.Wood,
+				})
+			end
 		end
 	end
-	-- Verbindung Hub -> Steg
+	local frontZ = Layout.boardwalkZ(0)
+	local backZ = Layout.boardwalkZ(GameConfig.PlotRows - 1)
+	for row = 0, GameConfig.PlotRows - 1 do
+		local z = Layout.boardwalkZ(row)
+		strip(folder, {
+			name = "Walk",
+			size = Vector3.new(span, 1.2, Layout.BoardwalkWidth),
+			cf = CFrame.new(ox, y - 0.6, z),
+			color = wood,
+			material = Enum.Material.WoodPlanks,
+			collide = true,
+		}, span, "x")
+		piles(ox - span / 2, z, ox + span / 2, z, "x")
+	end
+	-- Längssteg durch die Stadt (verbindet alle Reihen) und Pier zum Hafen
+	local spineLen = frontZ - backZ
+	if spineLen > 0 then
+		strip(folder, {
+			name = "Spine",
+			size = Vector3.new(Layout.BoardwalkWidth, 1.2, spineLen),
+			cf = CFrame.new(spineX, y - 0.6, (frontZ + backZ) / 2),
+			color = wood,
+			material = Enum.Material.WoodPlanks,
+			collide = true,
+		}, spineLen, "z")
+		piles(spineX, backZ, spineX, frontZ, "z")
+	end
 	local _, _, hz = Layout.hubCenter(index)
 	local hubNorth = hz + Layout.HubSize.z / 2
-	local pierLen = Layout.BoardwalkZ - hubNorth + 2
+	local pierLen = backZ - hubNorth + 2
 	part(folder, {
 		name = "Pier",
 		size = Vector3.new(14, 1.2, pierLen),
@@ -597,53 +769,24 @@ local function buildBoardwalk(zone: Model, index: number): { [number]: Model }
 		collide = true,
 	})
 
+	-- Freie Grundstücke: eine flache Sandbank (ein Teil, verschwindet mit der Insel)
 	local plots = {}
+	local sand = Util.color(look.sand)
 	for plot = 1, GameConfig.MaxPlots do
 		local px, _, pz = Layout.plotCenter(index, plot)
-		-- Brücke vom Steg zur Inselrückseite (kleinste Insel)
-		local startZ = Layout.BoardwalkZ + Layout.BoardwalkWidth / 2
-		local endZ = pz - 30 - Layout.IslandRim + 2
-		local len = endZ - startZ
-		part(folder, {
-			name = "Bridge",
-			size = Vector3.new(10, 1, len),
-			cf = CFrame.new(px, y - 0.5, startZ + len / 2),
-			color = wood,
-			material = Enum.Material.WoodPlanks,
-			collide = true,
-		})
-		for _, dx in ipairs({ -1, 1 }) do
-			part(folder, {
-				name = "BridgeRail",
-				size = Vector3.new(0.4, 1.4, len),
-				cf = CFrame.new(px + dx * 4.8, y + 0.7, startZ + len / 2),
-				color = dark,
-				material = Enum.Material.Wood,
-				collide = true,
-			})
-		end
-		-- Platzhalter für ein freies Grundstück
 		local free = Instance.new("Model")
 		free.Name = "FreePlot_" .. plot
-		Util.root(free, CFrame.new(px, y, pz), Vector3.new(0.4, 0.4, 0.4))
-		part(free, {
+		local bank = part(free, {
 			name = "Sandbank",
-			shape = "cylinder",
-			size = Vector3.new(2, 60, 60),
-			cf = CFrame.new(px, 0.2, pz) * Util.vcyl(),
-			color = Color3.fromRGB(230, 210, 150),
-			material = Enum.Material.Sand,
-			collide = true,
+			shape = "ellipsoid",
+			size = Vector3.new(58, 2.4, 54),
+			cf = CFrame.new(px, -0.6, pz),
+			color = sand,
+			material = Enum.Material.SmoothPlastic,
+			shadow = false,
 		})
-		local post = part(free, {
-			name = "Post",
-			size = Vector3.new(0.6, 6, 0.6),
-			cf = CFrame.new(px, 4, pz - 20),
-			color = dark,
-			material = Enum.Material.Wood,
-		})
-		local g = Util.billboard(post, UDim2.fromOffset(220, 50), Vector3.new(0, 4.5, 0), 200)
-		Util.text(g, "Freies Grundstück", { color = Color3.fromRGB(255, 240, 200) })
+		bank.CanQuery = false
+		free.PrimaryPart = bank
 		free.Parent = folder
 		plots[plot] = free
 	end
@@ -653,92 +796,70 @@ end
 ------------------------------------------------------------------------------------------
 -- Landschaft
 ------------------------------------------------------------------------------------------
-local function buildScenery(zone: Model, world: any, index: number, rng: any)
+local function buildScenery(zone: Model, world: any, look: any, index: number, rng: any)
 	local folder = Instance.new("Folder")
 	folder.Name = "Scenery"
 	folder.Parent = zone
 	local ox = Layout.zoneOrigin(index)
-	local theme = Props.Themes[world.props] or Props.Themes.palms
-	-- kleine Inseln entlang der Ränder der Wurfbahn
+	local water = look.oceanStyle == "water"
+	local shallow = Util.material(look.shallowMaterial, Enum.Material.Sand)
+	-- Inselchen entlang der Ränder der Wurfbahn, mit heller Lagune darunter
 	for i = 1, 16 do
 		local side = if i % 2 == 0 then -1 else 1
 		local x = ox + side * (Layout.OceanHalfWidth - 60 - rng:next() * 80)
 		local z = 150 + (i / 16) * (Layout.OceanMaxZ - 400) + rng:next() * 60
-		local r = 18 + rng:next() * 20
-		part(folder, {
-			name = "Islet",
-			shape = "cylinder",
-			size = Vector3.new(4, r * 2, r * 2),
-			cf = CFrame.new(x, 0.5, z) * Util.vcyl(),
-			color = Util.color(world.groundColor),
-			material = Util.material(world.groundMaterial, Enum.Material.Sand),
-			collide = true,
-		})
-		for j = 1, 3 do
-			local a = rng:next() * math.pi * 2
-			local d = rng:next() * r * 0.6
-			placeProp(
-				folder,
-				theme[((i + j) % #theme) + 1],
-				CFrame.new(x + math.cos(a) * d, 2.5, z + math.sin(a) * d) * CFrame.Angles(0, rng:next() * 6, 0),
-				1 + rng:next() * 0.8,
-				rng:next()
-			)
+		local r = 14 + rng:next() * 14
+		Landscape.islet(folder, x, z, r, look, rng)
+		if water then
+			TerrainKit.cylinder(CFrame.new(x, -8, z), 8, r * 1.5 + 8, shallow)
+			TerrainKit.cylinder(CFrame.new(x, -10, z), 4, r * 1.5 + 22, shallow)
 		end
 	end
-	-- Requisiten hinter den Grundstücken (zwischen Steg und Hub)
+	-- kleinere Inselchen neben dem Hafen und an den Enden der Inselstadt
+	for i = 1, 8 do
+		local side = if i % 2 == 0 then -1 else 1
+		local x = ox + side * (200 + rng:next() * 520)
+		local z = Layout.HubOffsetZ + (rng:next() - 0.5) * 140
+		Landscape.islet(folder, x, z, 7 + rng:next() * 6, look, rng)
+	end
 	for i = 1, 10 do
-		local x = ox + (rng:next() - 0.5) * (Layout.OceanHalfWidth * 2 - 300)
-		if math.abs(x - ox) > 140 then
-			local z = Layout.BoardwalkZ - 30 - rng:next() * 60
-			part(folder, {
-				name = "Sandbar",
-				shape = "cylinder",
-				size = Vector3.new(2, 26, 26),
-				cf = CFrame.new(x, 0.3, z) * Util.vcyl(),
-				color = Util.color(world.groundColor),
-				material = Util.material(world.groundMaterial, Enum.Material.Sand),
-				collide = true,
-			})
-			placeProp(
-				folder,
-				theme[(i % #theme) + 1],
-				CFrame.new(x, 1.3, z) * CFrame.Angles(0, rng:next() * 6, 0),
-				1,
-				rng:next()
-			)
-		end
+		local side = if i % 2 == 0 then -1 else 1
+		local x = ox + side * (TOWN_HALF + 70 + rng:next() * 60)
+		local z = Layout.BackRowZ + (i / 10) * -Layout.BackRowZ + (rng:next() - 0.5) * 80
+		Landscape.islet(folder, x, z, 9 + rng:next() * 8, look, rng)
 	end
 	-- Weltspezifische Kulissen
 	if world.props == "volcano" then
 		placeProp(folder, "volcano", CFrame.new(ox + 420, 0, Layout.HubOffsetZ - 60), 3.2, 0.5)
+		placeProp(folder, "volcano", CFrame.new(ox - TOWN_HALF - 450, 0, 1400), 4.5, 0.2)
+		placeProp(folder, "volcano", CFrame.new(ox + TOWN_HALF + 500, 0, 2300), 5, 0.8)
 	elseif world.props == "clouds" then
-		for _ = 1, 12 do
+		for _ = 1, 24 do
 			placeProp(
 				folder,
 				"cloud",
-				CFrame.new(ox + (rng:next() - 0.5) * 1600, 50 + rng:next() * 80, rng:next() * 2200),
+				CFrame.new(ox + (rng:next() - 0.5) * TOWN_HALF * 2, 50 + rng:next() * 80, rng:next() * 2200),
 				4 + rng:next() * 3,
 				rng:next()
 			)
 		end
 	elseif world.props == "galaxy" then
-		for _ = 1, 10 do
+		for _ = 1, 18 do
 			placeProp(
 				folder,
 				"asteroid",
-				CFrame.new(ox + (rng:next() - 0.5) * 1600, 60 + rng:next() * 120, rng:next() * 2200)
+				CFrame.new(ox + (rng:next() - 0.5) * TOWN_HALF * 2, 60 + rng:next() * 120, rng:next() * 2200)
 					* CFrame.Angles(rng:next(), rng:next(), 0),
 				3 + rng:next() * 4,
 				rng:next()
 			)
 		end
 	elseif world.props == "icebergs" then
-		for _ = 1, 8 do
+		for _ = 1, 14 do
 			placeProp(
 				folder,
 				"iceberg",
-				CFrame.new(ox + (rng:next() - 0.5) * 1500, -1, 300 + rng:next() * 2000)
+				CFrame.new(ox + (rng:next() - 0.5) * TOWN_HALF * 2, -1, 300 + rng:next() * 2000)
 					* CFrame.Angles(0, rng:next() * 6, 0),
 				2 + rng:next() * 2,
 				rng:next()
@@ -748,12 +869,12 @@ local function buildScenery(zone: Model, world: any, index: number, rng: any)
 	if world.particle then
 		local air = part(folder, {
 			name = "AirFX",
-			size = Vector3.new(400, 1, 400),
-			cf = CFrame.new(ox, 80, 0),
+			size = Vector3.new(Layout.TownWidth, 1, 600),
+			cf = CFrame.new(ox, 80, Layout.BackRowZ / 2),
 			transparency = 1,
 			shadow = false,
 		})
-		local e = Util.particles(air, world.particle, nil, 6)
+		local e = Util.particles(air, world.particle, nil, 18)
 		e.Lifetime = NumberRange.new(6, 10)
 		e.Speed = NumberRange.new(1, 3)
 		e.EmissionDirection = Enum.NormalId.Bottom
@@ -771,11 +892,12 @@ function WorldBuilder.buildZone(index: number, root: Instance): Zone
 	zone:SetAttribute("Index", index)
 	local ox = Layout.zoneOrigin(index)
 	local rng = RNG.new(1000 + index * 7919)
-	buildOcean(zone, world, ox)
+	local look = WorldLooks[world.id] or WorldLooks.tropical
+	buildOcean(zone, world, look, ox, rng)
 	local portals, boards = buildHub(zone, world, index, rng)
-	local plots = buildBoardwalk(zone, index)
+	local plots = buildBoardwalk(zone, index, look, rng)
 	buildBuoys(zone, ox)
-	buildScenery(zone, world, index, rng)
+	buildScenery(zone, world, look, index, rng)
 	zone.Parent = root
 	return {
 		index = index,
@@ -794,9 +916,14 @@ function WorldBuilder.setPlotOccupied(zone: Zone, plot: number, occupied: boolea
 	end
 	for _, d in ipairs(m:GetDescendants()) do
 		if d:IsA("BasePart") and d.Name ~= "Root" then
-			d.Transparency = if occupied then 1 else 0
-			d.CanCollide = not occupied and d.Name == "Sandbank"
-		elseif d:IsA("BillboardGui") then
+			local base = d:GetAttribute("BaseT")
+			if type(base) ~= "number" then
+				base = d.Transparency
+				d:SetAttribute("BaseT", base)
+			end
+			d.Transparency = if occupied then 1 else base :: number
+			d.CanCollide = not occupied and d:GetAttribute("Walkable") == true
+		elseif d:IsA("BillboardGui") or d:IsA("ParticleEmitter") or d:IsA("Light") then -- (ältere Platzhalter)
 			d.Enabled = not occupied
 		end
 	end

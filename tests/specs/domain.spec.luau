@@ -13,6 +13,7 @@ local ThrowActions = require(Domain.ThrowActions)
 local IslandActions = require(Domain.IslandActions)
 local EconomyActions = require(Domain.EconomyActions)
 local TradeLogic = require(Domain.TradeLogic)
+local Collection = require(Shared.Logic.Collection)
 
 local function makeCtx(opts)
 	opts = opts or {}
@@ -115,6 +116,41 @@ describe("Wurf", function()
 		local _, _, r = ThrowActions.perform(p, ctx, throwInput())
 		expect(r.record).toBe(true)
 		expect(p.gems).toBeAtLeast(25 + Formulas.recordGems(r.distance))
+	end)
+	it("markiert die erste Begegnung mit einer Tierart als neu", function()
+		local p, ctx = DataSchema.default(), makeCtx()
+		local seen = {}
+		local news = 0
+		for _ = 1, 40 do
+			local _, _, r = ThrowActions.perform(p, ctx, throwInput())
+			-- "neu" genau dann, wenn die Art vorher noch nie geschlüpft ist
+			expect(r.hatch.new).toBe(not seen[r.hatch.animal])
+			if r.hatch.new then
+				news += 1
+			end
+			seen[r.hatch.animal] = true
+			expect(p.discovered[r.hatch.animal]).toBe(true)
+		end
+		expect(news).toBeGreaterThan(1)
+		expect(ctx.dirtyKeys.discovered).toBe(true)
+		-- auch automatisch gelöschte Tiere gelten als entdeckt
+		local q = DataSchema.default()
+		for _, rar in ipairs({ "common", "uncommon", "rare" }) do
+			PetActions.setAutoDelete(q, ctx, rar, true)
+		end
+		local _, _, r2 = ThrowActions.perform(q, ctx, throwInput())
+		expect(r2.hatch.new).toBe(true)
+		expect(q.discovered[r2.hatch.animal]).toBe(true)
+		-- alte Spielstände: vorhandene Tiere zählen beim Laden als entdeckt
+		local old = DataSchema.default()
+		old.discovered = nil
+		old.pets.p1 = { id = "trop_phoenix", evo = 0, locked = false, equipped = false, t = 0 }
+		local loaded = DataSchema.prepare(old)
+		expect(loaded.discovered.trop_phoenix).toBe(true)
+		-- Tiere aus Tausch & Co. werden ebenfalls entdeckt
+		local t = DataSchema.default()
+		PetActions.give(t, ctx, "trop_phoenix", 0)
+		expect(t.discovered.trop_phoenix).toBe(true)
 	end)
 	it("Auto-Löschen wandelt Tiere in Münzen um", function()
 		local p, ctx = DataSchema.default(), makeCtx()
@@ -281,6 +317,74 @@ describe("Tiere", function()
 		expect(r.placed).toBe(2)
 		expect(p.pets[best].station ~= nil).toBeTruthy()
 		expect(Stats.incomePerSecond(p, Stats.context({}, 0, 0))).toBeGreaterThan(Animals.ById.trop_kraken.income)
+	end)
+end)
+
+describe("Tierlexikon", function()
+	it("Stufen werden nach gefundenen Arten freigeschaltet und genau einmal abgeholt", function()
+		local p, ctx = DataSchema.default(), makeCtx()
+		local list = Collection.animalsOf("tropical")
+		expect(#list).toBe(11)
+		-- von häufig nach selten sortiert
+		expect(list[1].rarity).toBe("common")
+		expect(list[#list].rarity).toBe("secret")
+		local st = Collection.status(p, "tropical")
+		expect(st.found).toBe(0)
+		expect(st.claimable).toBe(false)
+		expect(st.nextNeed).toBe(3)
+		expect((PetActions.claimCollection(p, ctx, "tropical"))).toBe(false)
+		for i = 1, 3 do
+			PetActions.give(p, ctx, list[i].id)
+		end
+		-- doppelte Art zählt nicht doppelt
+		PetActions.give(p, ctx, list[1].id)
+		expect((Collection.found(p, "tropical"))).toBe(3)
+		local gems = p.gems
+		local ok, err, r = PetActions.claimCollection(p, ctx, "tropical")
+		expect(ok).toBe(true)
+		expect(err).toBe(nil)
+		expect(r.tier).toBe(1)
+		expect(p.gems).toBe(gems + r.gems)
+		expect(p.collection.tropical).toBe(1)
+		expect(ctx.dirtyKeys.collection and ctx.dirtyKeys.gems).toBeTruthy()
+		-- zweimal abholen geht nicht
+		expect((PetActions.claimCollection(p, ctx, "tropical"))).toBe(false)
+		expect(p.gems).toBe(gems + r.gems)
+		expect((PetActions.claimCollection(p, ctx, "gibtsnicht"))).toBe(false)
+		expect((PetActions.claimCollection(p, ctx, "event"))).toBe(false)
+	end)
+	it("spätere Welten geben mehr Gems, komplette Welten dauerhaft mehr Münzen", function()
+		local g1 = Collection.reward("tropical", 1)
+		local g6 = Collection.reward("galaxy", 1)
+		expect(g6).toBeGreaterThan(g1)
+		local p, ctx = DataSchema.default(), makeCtx()
+		local sctx = Stats.context({}, 0, 0)
+		local before = Stats.incomeMultiplier(p, sctx)
+		for _, a in ipairs(Collection.animalsOf("frozen")) do
+			p.discovered[a.id] = true
+		end
+		for tier = 1, #Collection.Tiers do
+			local ok, _, r = PetActions.claimCollection(p, ctx, "frozen")
+			expect(ok).toBe(true)
+			expect(r.tier).toBe(tier)
+		end
+		expect((PetActions.claimCollection(p, ctx, "frozen"))).toBe(false)
+		expect(Collection.status(p, "frozen").nextTier).toBe(nil)
+		expect(Collection.bonus(p)).toBeNear(0.05, 1e-9)
+		expect(Stats.incomeMultiplier(p, sctx)).toBeNear(before * 1.05, 1e-9)
+		-- Lexikon und Bonus bleiben nach einem Rebirth erhalten
+		p.coins = Formulas.rebirthCost(0)
+		expect((EconomyActions.rebirth(p, ctx))).toBe(true)
+		expect(Collection.bonus(p)).toBeNear(0.05, 1e-9)
+		expect((Collection.found(p, "frozen"))).toBe(11)
+	end)
+	it("übersteht kaputte Speicherdaten", function()
+		local p = DataSchema.prepare({ version = 3, collection = { tropical = 99, frozen = "x" } })
+		expect(Collection.claimed(p, "tropical")).toBe(#Collection.Tiers)
+		expect(Collection.claimed(p, "frozen")).toBe(0)
+		local q = DataSchema.prepare({ version = 3, collection = "kaputt" })
+		expect(type(q.collection)).toBe("table")
+		expect(Collection.bonus(q)).toBe(0)
 	end)
 end)
 
@@ -596,5 +700,96 @@ describe("Handel", function()
 		local got = b.pets[r.receivedB[1]]
 		expect(got.equipped).toBe(false)
 		expect(got.station).toBe(nil)
+	end)
+end)
+
+describe("Codes", function()
+	local CodeActions = require(Domain.CodeActions)
+	local Format = require(Shared.Logic.Format)
+	local Codes = {
+		MinLength = 3,
+		MaxLength = 24,
+		ByCode = {
+			WILLKOMMEN = { code = "WILLKOMMEN", rewards = { gems = 100, boosts = { luck = 1 } } },
+			MUENZEN = { code = "MUENZEN", rewards = { coinSeconds = 600, minCoins = 1000 } },
+			ALT = { code = "ALT", rewards = { gems = 5 }, expires = 1800000000 },
+			STAR = { code = "STAR", rewards = { gems = 10 }, creator = "Sternchen" },
+		},
+	}
+
+	it("vereinheitlicht die Eingabe", function()
+		expect(CodeActions.normalize(" will-kommen ", 3, 24)).toBe("WILLKOMMEN")
+		expect(CodeActions.normalize("Will_Kommen", 3, 24)).toBe("WILLKOMMEN")
+		expect(CodeActions.normalize("ab", 3, 24)).toBe(nil)
+		expect(CodeActions.normalize("<script>", 3, 24)).toBe(nil)
+		expect(CodeActions.normalize("ÄÖÜ123", 3, 24)).toBe(nil)
+		expect(CodeActions.normalize(string.rep("A", 25), 3, 24)).toBe(nil)
+		expect(CodeActions.normalize(123, 3, 24)).toBe(nil)
+		expect(CodeActions.normalize(nil, 3, 24)).toBe(nil)
+	end)
+
+	it("löst einen Code genau einmal ein", function()
+		local p, ctx = DataSchema.default(), makeCtx()
+		local gems = p.gems
+		local ok, err, data = CodeActions.redeem(p, ctx, "willkommen", Codes)
+		expect(ok).toBe(true)
+		expect(err).toBe(nil)
+		expect(p.gems).toBe(gems + 100)
+		expect(p.boosts.inventory.luck).toBe(1)
+		expect(p.codes.WILLKOMMEN).toBe(ctx.now)
+		expect(ctx.dirtyKeys.codes and ctx.dirtyKeys.gems and ctx.dirtyKeys.boosts).toBeTruthy()
+		expect(data.code).toBe("WILLKOMMEN")
+		expect(CodeActions.describe(data, Format.number)).toBe("+100 💎, 1× 🍀 Glückstrank")
+		local ok2, err2 = CodeActions.redeem(p, ctx, "WILLKOMMEN", Codes)
+		expect(ok2).toBe(false)
+		expect(err2).toBe("Du hast diesen Code schon eingelöst")
+		expect(p.gems).toBe(gems + 100)
+		expect(p.boosts.inventory.luck).toBe(1)
+	end)
+
+	it("lehnt unbekannte, ungültige und abgelaufene Codes ab", function()
+		local p = DataSchema.default()
+		local gems = p.gems
+		local ok, err = CodeActions.redeem(p, makeCtx(), "GIBTSNICHT", Codes)
+		expect(ok).toBe(false)
+		expect(err).toBe("Diesen Code gibt es nicht")
+		ok, err = CodeActions.redeem(p, makeCtx(), "!!", Codes)
+		expect(ok).toBe(false)
+		expect(err).toBe("Bitte gib einen gültigen Code ein")
+		ok = CodeActions.redeem(p, makeCtx({ now = 1799999999 }), "alt", Codes)
+		expect(ok).toBe(true)
+		local q = DataSchema.default()
+		ok, err = CodeActions.redeem(q, makeCtx({ now = 1800000000 }), "alt", Codes)
+		expect(ok).toBe(false)
+		expect(err).toBe("Dieser Code ist abgelaufen")
+		expect(q.gems).toBe(gems)
+		expect(q.codes.ALT).toBe(nil)
+	end)
+
+	it("Münz-Codes richten sich nach dem Fortschritt, nicht nach dem Wetter", function()
+		local p = DataSchema.default()
+		local ok, _, data = CodeActions.redeem(p, makeCtx(), "muenzen", Codes)
+		expect(ok).toBe(true)
+		expect(data.coins).toBe(1000) -- Mindestbetrag für neue Spieler
+		expect(p.coins).toBe(1000)
+		local rich = DataSchema.default()
+		rich.stats.bestDistance = 5000
+		local ctx = makeCtx()
+		ctx.live = { coins = 3, luck = 1, power = 1 }
+		local _, _, d2 = CodeActions.redeem(rich, ctx, "muenzen", Codes)
+		expect(d2.coins).toBe(math.floor(5000 * 10 / 60 * 600))
+		local _, _, d3 = CodeActions.redeem(DataSchema.default(), makeCtx(), "star", Codes)
+		expect(d3.creator).toBe("Sternchen")
+	end)
+
+	it("echte Code-Liste lässt sich einlösen", function()
+		local RealCodes = require(game:GetService("ServerScriptService").Server.Config.Codes)
+		for _, c in ipairs(RealCodes.List) do
+			local p = DataSchema.default()
+			local ctx = makeCtx({ now = 1790000000 })
+			local ok, err = CodeActions.redeem(p, ctx, string.lower(c.code), RealCodes)
+			expect(ok).toBe(true)
+			expect(err).toBe(nil)
+		end
 	end)
 end)
