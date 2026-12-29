@@ -78,8 +78,23 @@ function LiveSchedule.slotEvent(slot: number): (LiveEvents.LiveEvent?, number, n
 	return e, startsAt, startsAt + e.duration
 end
 
--- Laut Zeitplan aktives Event zum Zeitpunkt now
+-- Fester Termin (z. B. Neujahr), der now enthält
+function LiveSchedule.fixedAt(now: number): (LiveEvents.LiveEvent?, number, number)
+	for _, f in ipairs(LiveEvents.Schedule.Fixed) do
+		local e = LiveEvents.ById[f.id]
+		if e and now >= f.startsAt and now < f.endsAt then
+			return e, f.startsAt, f.endsAt
+		end
+	end
+	return nil, 0, 0
+end
+
+-- Laut Zeitplan aktives Event zum Zeitpunkt now (feste Termine vor dem Zufallsplan)
 function LiveSchedule.activeAt(now: number): (LiveEvents.LiveEvent?, number, number)
+	local fixed, fs, fe = LiveSchedule.fixedAt(now)
+	if fixed then
+		return fixed, fs, fe
+	end
 	local e, startsAt, endsAt = LiveSchedule.slotEvent(LiveSchedule.slotOf(now))
 	if e and now >= startsAt and now < endsAt then
 		return e, startsAt, endsAt
@@ -90,11 +105,29 @@ end
 -- Nächstes geplantes Event, das nach now beginnt (sucht höchstens maxSlots Zeitfenster voraus)
 function LiveSchedule.nextAfter(now: number, maxSlots: number?): (LiveEvents.LiveEvent?, number, number)
 	local first = LiveSchedule.slotOf(now)
+	local horizon = LiveEvents.Schedule.Epoch + (first + (maxSlots or 48) + 1) * LiveEvents.Schedule.SlotLength
+	-- ein fester Termin, der früher beginnt, kommt zuerst
+	local best: LiveEvents.LiveEvent?, bestStart, bestEnd = nil, math.huge, 0
+	for _, f in ipairs(LiveEvents.Schedule.Fixed) do
+		local e = LiveEvents.ById[f.id]
+		if e and f.startsAt > now and f.startsAt < bestStart and f.startsAt < horizon then
+			best, bestStart, bestEnd = e, f.startsAt, f.endsAt
+		end
+	end
 	for slot = first, first + (maxSlots or 48) do
 		local e, startsAt, endsAt = LiveSchedule.slotEvent(slot)
 		if e and startsAt > now then
-			return e, startsAt, endsAt
+			-- vom festen Termin verdeckte Zufallsevents überspringen
+			if not LiveSchedule.fixedAt(startsAt) then
+				if startsAt < bestStart then
+					return e, startsAt, endsAt
+				end
+				break
+			end
 		end
+	end
+	if best then
+		return best, bestStart, bestEnd
 	end
 	return nil, 0, 0
 end

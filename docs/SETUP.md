@@ -49,9 +49,11 @@ Start aus Code.
    Ohne diese Einstellung nutzt der Server automatisch einen temporären Speicher. Im Spiel
    erscheint dann der Hinweis „Testmodus: Spielstände werden nicht gespeichert“.
 3. **Spieleinstellungen → Allgemein:**
-   * **Max. Spieler = 200.** Jeder Server hat pro Welt 200 Inselplätze (`GameConfig.MaxPlots`).
-     Die Einstellung ist seit dem 16.12.2026 per Open Cloud gesetzt (`serverSize`). Ist die
-     Servergröße größer als `MaxPlots`, werden überzählige Spieler höflich abgewiesen.
+   * **Max. Spieler = 4.** Jeder Server hat pro Welt 4 Inselplätze (`GameConfig.MaxPlots`,
+     Raster `PlotColumns` × `PlotRows` = 4 × 1). Die Einstellung ist seit dem 29.12.2026 per
+     Open Cloud gesetzt (`serverSize`, vorher 200). Ist die Servergröße größer als `MaxPlots`,
+     werden überzählige Spieler höflich abgewiesen. Für größere Server beide Werte zusammen
+     erhöhen. Das Raster bis 25 × 8 = 200 lief bis Version 65 live.
    * Genre und Geräte: Computer, Smartphone, Tablet und Konsole aktivieren. Die Oberfläche
      unterstützt alle vier.
 4. **Avatar:** Die Einstellungen aus `default.project.json` (Laufgeschwindigkeit 20, Zoom

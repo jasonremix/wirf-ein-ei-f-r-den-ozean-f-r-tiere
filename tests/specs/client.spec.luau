@@ -1281,6 +1281,60 @@ describe("Controller", function()
 		expectNoErrors()
 	end)
 
+	it("Silvester: Raketen, Neujahrs-Glück, Countdown und Gruß", function()
+		local Fireworks = require(Client.Controllers.Fireworks)
+		local now = State.now()
+		local realClock = Fireworks.clock
+		local clock = Fireworks.NewYear - 7200
+		Fireworks.clock = function()
+			return clock
+		end
+		Net.dispatch("Live", nil)
+		Net.dispatch("Event", { id = "ozeanfest", endsAt = now + 3600 })
+		expect(Fireworks.mode(clock)).toBe("")
+		-- Silvester-Event: ab und zu eine Rakete, die zerplatzt
+		Net.dispatch("Event", { id = "silvester", endsAt = now + 3600 })
+		expect(Fireworks.mode(clock)).toBe("event")
+		local before = Fireworks.bursts
+		step(14)
+		expect(Fireworks.bursts > before).toBeTruthy()
+		expect(H.workspace:FindFirstChild("Fireworks") ~= nil).toBeTruthy()
+		-- Neujahrs-Glück (fester Termin oder per Admin): dichtes Feuerwerk, Glück ×10
+		Net.dispatch("Live", { id = "neujahr", startsAt = now, endsAt = now + 3600, admin = false })
+		expect(Fireworks.mode(clock)).toBe("show")
+		expect(State.statsCtx().live.luck).toBe(10)
+		before = Fireworks.bursts
+		step(6)
+		expect(Fireworks.bursts - before >= 2).toBeTruthy()
+		expect(Fireworks.count() <= Fireworks.MaxRockets).toBeTruthy()
+		-- Countdown 10 … 1, dann der Gruß
+		expect(Fireworks.countdownText(Fireworks.NewYear - 9.5)).toBe("10")
+		expect(Fireworks.countdownText(Fireworks.NewYear - 0.2)).toBe("1")
+		expect(Fireworks.countdownText(Fireworks.NewYear + 1)).toBe("FROHES NEUES JAHR 2027!")
+		expect(Fireworks.countdownText(Fireworks.NewYear + 9)).toBe(nil)
+		expect(Fireworks.countdownText(Fireworks.NewYear - 30)).toBe(nil)
+		clock = Fireworks.NewYear - 4.5
+		step(0.1)
+		local label = H.player.PlayerGui:FindFirstChild("Countdown", true) :: TextLabel
+		expect(label ~= nil and label.Visible).toBeTruthy()
+		expect(label.Text).toBe("5")
+		clock = Fireworks.NewYear + 2
+		expect(Fireworks.mode(clock)).toBe("finale")
+		step(0.1)
+		expect(label.Text).toBe("FROHES NEUES JAHR 2027!")
+		clock = Fireworks.NewYear + 3 * 3600
+		step(0.1)
+		expect(label.Visible).toBe(false)
+		-- aus: übrige Raketen zerplatzen noch, dann ist Ruhe
+		Net.dispatch("Live", nil)
+		Net.dispatch("Event", nil)
+		expect(Fireworks.mode(clock)).toBe("")
+		step(3)
+		expect(Fireworks.count()).toBe(0)
+		Fireworks.clock = realClock
+		expectNoErrors()
+	end)
+
 	it("Animationsplaner räumt fertige Abläufe ab", function()
 		step(6)
 		expect(Anim.count()).toBe(0)

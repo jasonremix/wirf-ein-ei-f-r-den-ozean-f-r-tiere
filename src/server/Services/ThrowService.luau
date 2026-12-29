@@ -4,7 +4,7 @@
 --  2. ThrowRelease(winkel, clientZeit): Server bestimmt die Kraft aus der eigenen Zeitmessung
 --     (Client-Zeit nur innerhalb einer Toleranz), berechnet die Weite deterministisch und vergibt Belohnungen.
 -- Andere Spieler in Sichtweite erhalten eine "ThrowVisual"-Nachricht, um den Flug ebenfalls zu sehen
--- (Nachbarn immer, Entferntere nur bis zu einem Kontingent pro Sekunde: bis zu 200 Spieler pro Server).
+-- (Nachbarn immer, Entferntere nur bis zu einem Kontingent pro Sekunde; hält auch große Server ruhig).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -33,7 +33,7 @@ local states: { [Player]: State } = {}
 
 local windRng = Random.new()
 
--- Serverweite Ansagen drosseln: Mit 200 Spielern würden sie sonst ständig laufen.
+-- Serverweite Ansagen drosseln: Bei vielen Spielern würden sie sonst ständig laufen.
 -- Geheime und exklusive Funde (Stufe 8+) kommen immer durch.
 local ANNOUNCE_PER_SECOND = 0.4
 local ANNOUNCE_BURST = 3

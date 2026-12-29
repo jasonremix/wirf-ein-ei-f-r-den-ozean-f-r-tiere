@@ -24,7 +24,7 @@ export type LiveEvent = {
 	power: number?,
 	duration: number, -- Sekunden (beim automatischen Start)
 	weight: number, -- Häufigkeit im Zeitplan (0 = nur per Admin)
-	visual: string, -- "rain" | "storm" | "rainbow" | "galaxy" | "gold"
+	visual: string, -- "rain" | "storm" | "rainbow" | "galaxy" | "gold" | "fireworks"
 	order: number,
 }
 
@@ -96,7 +96,23 @@ local list: { LiveEvent } = {
 		visual = "gold",
 		order = 5,
 	},
+	{
+		id = "neujahr",
+		name = "Neujahrs-Glück",
+		icon = "🎆",
+		effect = "Glück ×10 · Münzen ×2",
+		description = "Frohes neues Jahr! Zehnfaches Glück und doppelte Münzen unter dem großen Feuerwerk.",
+		color = "#FFD23F",
+		luck = 10,
+		coins = 2,
+		duration = 1800, -- per Admin; zu Neujahr läuft es laut Fixed eine Stunde
+		weight = 0,
+		visual = "fireworks",
+		order = 6,
+	},
 }
+
+export type FixedWindow = { id: string, startsAt: number, endsAt: number }
 
 local byId: { [string]: LiveEvent } = {}
 for _, e in ipairs(list) do
@@ -113,7 +129,13 @@ return {
 		Chance = 0.6, -- Wahrscheinlichkeit für ein Event im Zeitfenster
 		Gap = 120, -- Mindestabstand (s) zum Ende des Zeitfensters
 		Seed = 7349, -- ändert die Reihenfolge, ohne die Häufigkeit zu ändern
+		-- Feste Termine haben Vorrang vor dem Zufallsplan (nicht vor Admin-Events)
+		Fixed = {
+			-- Neujahr in Deutschland: 01.01.2027 00:00–01:00 MEZ
+			{ id = "neujahr", startsAt = 1798758000, endsAt = 1798761600 },
+		} :: { FixedWindow },
 	},
+	NewYear = 1798758000, -- 01.01.2027 00:00 MEZ (31.12.2026 23:00 UTC): Countdown und Feuerwerk
 	Admin = {
 		-- Zusätzliche Admins (Roblox-UserIds). Der Ersteller des Spiels ist immer Admin,
 		-- bei Gruppen-Spielen der Gruppenbesitzer (Rang 255).

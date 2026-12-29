@@ -1,5 +1,5 @@
 --!strict
--- Instance Streaming für Server mit bis zu 200 Spielern: Jeder Client lädt nur seine Umgebung.
+-- Instance Streaming (bleibt auch bei kleinen Servern an): Jeder Client lädt nur seine Umgebung.
 -- Alle Aufrufe sind abgesichert. Ohne StreamingEnabled (Lune-Tests, alte Orte) passiert nichts.
 
 local Workspace = game:GetService("Workspace")

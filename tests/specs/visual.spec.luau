@@ -207,7 +207,9 @@ describe("Welten und Inseln", function()
 				n += 1
 			end
 			expect(n).toBe(#Worlds.List)
-			expect(zone.plots[8] ~= nil).toBeTruthy()
+			local maxPlots = require(Shared.Config.GameConfig).MaxPlots
+			expect(zone.plots[maxPlots] ~= nil).toBeTruthy()
+			expect(zone.plots[maxPlots + 1]).toBe(nil)
 			WorldBuilder.setPlotOccupied(zone, 3, true)
 			WorldBuilder.updateBoards(
 				zone,

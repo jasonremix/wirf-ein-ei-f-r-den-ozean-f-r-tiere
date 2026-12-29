@@ -745,6 +745,38 @@ add("evt_polarstern", "Polarstern-Rentier", "event", "exclusive", 1.0, {
 	hat = "santa",
 }, { refWorld = "volcano", event = "winterzauber" })
 
+-- Silvester: Glücksbringer fürs neue Jahr
+add("evt_gluecksschwein", "Glücksschwein", "event", "legendary", 1.2, {
+	type = "quadruped",
+	body = "#FFA3C7",
+	belly = "#FF77AE",
+	ears = "pointy",
+	tail = "short",
+	legs = "short",
+	particle = "sparkle",
+}, { refWorld = "frozen", event = "silvester" })
+add("evt_kleeblatthase", "Kleeblatt-Hase", "event", "mythic", 1.2, {
+	type = "quadruped",
+	body = "#F4FFF0",
+	accent = "#3CB043",
+	belly = "#BDF5B0",
+	ears = "long",
+	tail = "short",
+	legs = "short",
+	pattern = "spots",
+	particle = "leaves",
+}, { refWorld = "jungle", event = "silvester" })
+add("evt_mitternachtsdrache", "Mitternachts-Drache", "event", "exclusive", 1.0, {
+	type = "dragon",
+	body = "#1B1F5E",
+	accent = "#FFD23F",
+	belly = "#4A5BD6",
+	horns = "pair",
+	wings = "bat",
+	glow = true,
+	particle = "rainbow",
+}, { refWorld = "volcano", event = "silvester" })
+
 add(
 	"evt_festivaldelfin",
 	"Festival-Delfin",

@@ -20,9 +20,9 @@ GameConfig.LoadRetryDelay = 2
 -- Welt-Layout: Jede Welt ist eine Inselstadt mit PlotColumns × PlotRows Grundstücken
 -- (ein Grundstück pro Spieler, Servergröße = MaxPlots). Reihe 1 liegt an der Küste,
 -- die Reihen dahinter werfen über die vorderen Inseln hinweg aufs Meer.
-GameConfig.PlotColumns = 25
-GameConfig.PlotRows = 8
-GameConfig.MaxPlots = GameConfig.PlotColumns * GameConfig.PlotRows -- 200 Spieler pro Server
+GameConfig.PlotColumns = 4
+GameConfig.PlotRows = 1
+GameConfig.MaxPlots = GameConfig.PlotColumns * GameConfig.PlotRows -- 4 Spieler pro Server
 GameConfig.PlotSpacing = 170 -- Abstand der Inseln in einer Reihe (X)
 GameConfig.RowSpacing = 240 -- Abstand der Reihen (Z)
 GameConfig.ZoneSpacing = 6000
@@ -53,7 +53,7 @@ GameConfig.Throw = {
 	VisualDivisor = 20,
 	VisualMinTime = 1.8,
 	VisualMaxTime = 5.5,
-	-- Reichweite fremder Würfe (bei bis zu 200 Spielern pro Server)
+	-- Reichweite fremder Würfe (begrenzt die Netzlast auch bei größeren Servern)
 	NearRadius = 260, -- Studs um das Katapult: Nachbarn sehen jeden Wurf (Laden, Abschuss, Abbruch)
 	ViewRadius = 900, -- Studs um die Flugbahn: weiter weg wird nichts übertragen
 	FarPerSecond = 3, -- höchstens so viele entfernte Würfe pro Sekunde und Zuschauer

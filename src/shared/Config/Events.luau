@@ -19,6 +19,23 @@ export type Event = {
 }
 
 local list: { Event } = {
+	-- Steht vor dem Winterzauber: Laufen zwei geplante Events gleichzeitig, gilt das erste.
+	-- Danach geht der Winterzauber bis zum 08.01. weiter.
+	{
+		id = "silvester",
+		name = "Silvester-Feuerwerk",
+		description = "Feuerwerk über dem Ozean! Sammle Raketen für das Feuerwerk-Ei und finde die Glückstiere fürs neue Jahr.",
+		tokenName = "Raketen",
+		tokenIcon = "🎆",
+		egg = "egg_evt_silvester",
+		coinBonus = 0.3,
+		color = "#1B1F5E",
+		color2 = "#FFD23F",
+		startTime = 1798502400, -- 29.12.2026 00:00 UTC
+		endTime = 1799020800, -- 04.01.2027 00:00 UTC
+		rotation = false,
+		cosmetic = "title_silvester",
+	},
 	{
 		id = "winterzauber",
 		name = "Winterzauber-Fest",

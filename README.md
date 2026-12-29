@@ -35,6 +35,9 @@ passiv Münzen und arbeitest dich durch sechs Welten bis in den Galaxie-Ozean.
   (Glück ×5), Galaxie-Nacht (Glück ×100) und der Admin-exklusive Goldrausch (Münzen ×10). Sie
   laufen auf allen Servern gleichzeitig, automatisch nach Zeitplan oder per Knopfdruck des
   Besitzers.
+* **Silvester-Feuerwerk (29.12.2026–4.1.2027):** Raketen sammeln, Feuerwerk-Ei mit drei
+  Glückstieren, Code `SILVESTER2026`, Feuerwerk über dem Meer und zu Neujahr ein Countdown
+  mit einer Stunde Neujahrs-Glück (Glück ×10, Münzen ×2).
 * **Oberfläche:** für PC, Handy, Tablet und Konsole (Maus, Touch, Gamepad).
 
 ## Schnellstart

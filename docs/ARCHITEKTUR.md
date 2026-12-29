@@ -15,7 +15,7 @@ Bild-ID.
 | `src/client`  | `StarterPlayer.StarterPlayerScripts.Client`        | `Main` (LocalScript), Kern, UI, Controller    |
 
 `Workspace.StreamingEnabled = true` (Zielradius 1024, Mindestradius 128, `ModelStreamingBehavior = Improved`),
-`Gravity = 196.2`. Bis zu 200 Spieler pro Server: Jeder Client lädt nur seine Umgebung.
+`Gravity = 196.2`. 4 Spieler pro Server; Streaming bleibt an, damit größere Server ohne Umbau gehen.
 
 * Die eigene Insel ist für ihren Besitzer `PersistentPerPlayer` und damit immer geladen
   (Katapult, Bauen, Sammeln). Fremde Inseln streamen atomar, also nie halb.
@@ -131,7 +131,7 @@ Services bereit sind.
 ### Welt
 
 `WorldService` baut sechs Zonen entlang der X-Achse (Abstand 6000 Studs) mit Hub, Portalen
-und VIP-Lounge. Jede Zone ist eine Inselstadt aus 25 × 8 = 200 Plätzen
+und VIP-Lounge. Jede Zone ist eine Inselstadt aus 4 × 1 = 4 Plätzen (bis Version 65: 25 × 8 = 200)
 (`GameConfig.PlotColumns`, `PlotRows`, `MaxPlots`):
 
 * Reihe 0 liegt an der Küste, die weiteren Reihen dahinter.

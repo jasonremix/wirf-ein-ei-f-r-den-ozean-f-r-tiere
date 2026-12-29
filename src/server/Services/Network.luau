@@ -194,7 +194,7 @@ export type NearOpts = {
 	perSecond: number?, -- Kontingent für entfernte Zuschauer
 }
 
--- Nur an Spieler in Sichtweite senden. Bei 200 Spielern pro Server würde jeder Wurf sonst an
+-- Nur an Spieler in Sichtweite senden. Bei großen Servern würde jeder Wurf sonst an
 -- alle gehen; so sehen Nachbarn alles und Entferntere eine Auswahl. Spieler ohne Figur
 -- (Ladebildschirm, Respawn) bekommen nichts. Liefert die Zahl der Empfänger.
 local farBudget: { [Player]: { [string]: { tokens: number, last: number } } } = {}

@@ -355,6 +355,19 @@ egg({
 	pool = eventPool("evt_weihnachtspinguin", "evt_lebkuchenhirsch", "evt_polarstern"),
 })
 egg({
+	id = "egg_evt_silvester",
+	name = "Feuerwerk-Ei",
+	world = "event",
+	currency = "tokens",
+	price = 60,
+	order = 1,
+	color = "#1B1F5E",
+	spots = "#FFD23F",
+	aero = 1.15,
+	event = "silvester",
+	pool = eventPool("evt_gluecksschwein", "evt_kleeblatthase", "evt_mitternachtsdrache"),
+})
+egg({
 	id = "egg_evt_ozeanfest",
 	name = "Festival-Ei",
 	world = "event",

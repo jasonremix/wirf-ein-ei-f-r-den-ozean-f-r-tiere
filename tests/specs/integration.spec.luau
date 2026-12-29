@@ -944,7 +944,7 @@ describe("Integration", function()
 		end)
 	end)
 
-	describe("200 Spieler", function()
+	describe("Sichtweite und Ansagen", function()
 		scenario("Würfe gehen nur an Spieler in Sichtweite", function(world)
 			local server = world:startServer({ jobId = "server-A" })
 			local thrower = server:addPlayer({ userId = 1101, name = "Werfer" })
@@ -1013,6 +1013,26 @@ describe("Integration", function()
 	end)
 	describe("Codes und weltweite Events", function()
 		local LiveSchedule = require(game:GetService("ReplicatedStorage").Shared.Logic.LiveSchedule)
+
+		scenario("Silvester-Feuerwerk geht vor, danach läuft der Winterzauber weiter", function(world)
+			local server = world:startServer()
+			local ES = server:service("EventService")
+			local Events = server:require("Shared.Config.Events")
+			local Eggs = server:require("Shared.Config.Eggs")
+			local s, w = Events.ById.silvester, Events.ById.winterzauber
+			local e1, end1 = ES.activeAt(s.startTime + 60)
+			expect(e1.id).toBe("silvester")
+			expect(end1).toBe(s.endTime)
+			expect((ES.activeAt(s.startTime - 60)).id).toBe("winterzauber")
+			local e2, end2 = ES.activeAt(s.endTime)
+			expect(e2.id).toBe("winterzauber")
+			expect(end2).toBe(w.endTime)
+			-- Feuerwerk-Ei mit den drei Glückstieren
+			local egg = Eggs.ById[s.egg]
+			expect(egg.event).toBe("silvester")
+			expect(#egg.pool).toBe(3)
+			world:assertClean()
+		end)
 
 		-- Wie scenario, aber mit eigener Startzeit der virtuellen Welt
 		local function scenarioAt(name, baseTime, fn)

@@ -132,7 +132,7 @@ umgesetzt, über die Oberfläche bedienbar und durch Tests abgedeckt (siehe TEST
 
 ## 6. Mehrspieler
 
-* **Öffentliche Server** mit bis zu 200 Spielern, jeder mit eigener Insel; Besuche,
+* **Öffentliche Server** mit 4 Spielern, jeder mit eigener Insel; Besuche,
   Freundesrechte.
 * **Handel** (`TradeService`, `TradeLogic`):
   1. Anfrage, dann Annahme.
@@ -155,9 +155,14 @@ umgesetzt, über die Oberfläche bedienbar und durch Tests abgedeckt (siehe TEST
 * **Tagesbelohnungen:** 7-Tage-Serie (Münzen, Gems, Labor-Eier, Glückstrank). Die Serie
   bricht nach 48 h ab. Die Münzen skalieren mit dem Fortschritt.
 * **Offline-Belohnungen:** Pop-up beim Beitreten, gegen Gems verdoppelbar.
-* **Events:** 4 Events im Wochenwechsel (Winterzauber, Ozean-Festival, Gruselnacht,
-  Frühlingsfest). Jedes Event bietet Münzbonus, Event-Marken aus Würfen, ein Event-Ei und
-  exklusive Tiere.
+* **Events:** Ozean-Festival, Gruselnacht und Frühlingsfest wechseln sich wöchentlich ab.
+  Feste Termine gehen vor: Winterzauber (1.12.2026–8.1.2027) und Silvester-Feuerwerk
+  (29.12.2026–4.1.2027). Überschneiden sich zwei Termine, gilt der obere in
+  `Config/Events.luau`, also erst das Silvester-Feuerwerk, danach wieder der Winterzauber.
+  Jedes Event bietet Münzbonus, Event-Marken aus Würfen, ein Event-Ei und exklusive Tiere.
+  * **Silvester-Feuerwerk:** Münzen +30 %, Marke „Raketen“ 🎆, Feuerwerk-Ei (60 Raketen) mit
+    Glücksschwein (legendär), Kleeblatt-Hase (mythisch) und Mitternachts-Drache (exklusiv),
+    Titel „🎆 Neujahr 2027 🎆“ (80 Gems). Über dem Meer steigen ab und zu Raketen auf.
 * **Rebirth:** Setzt Münzen, Upgrades und normale Eier zurück. Tiere, Welten, Insel und Gems
   bleiben. Pro Rebirth gibt es +50 % Münzen und Rebirth-Punkte für 7 dauerhafte Perks.
 * **Tränke:** Münzen ×2, Glück ×2, Kraft ×1,25; zeitlich begrenzt, bis zu 4 h im Voraus stapelbar.
@@ -171,8 +176,9 @@ umgesetzt, über die Oberfläche bedienbar und durch Tests abgedeckt (siehe TEST
     unveröffentlichte Codes also nicht auslesen.
   * Groß-/Kleinschreibung, Leerzeichen und Bindestriche spielen keine Rolle.
   * Gegen Raten hilft eine Ratenbegrenzung.
-  * Start-Codes: `WILLKOMMEN`, `EIERREGEN`, `OZEAN`, `GALAXIE` und `WINTER2026` (gilt bis
-    8.1.2027).
+  * Start-Codes: `WILLKOMMEN`, `EIERREGEN`, `OZEAN`, `GALAXIE`, `WINTER2026` (gilt bis
+    8.1.2027) und `SILVESTER2026` (200 Gems, Glück ×2 und Münzen ×2 als Trank, gilt bis
+    4.1.2027).
 * **Weltweites Wetter und Admin-Events** (`Config/LiveEvents.luau`, `LiveEventService`):
 
   | Event | Wirkung | Dauer | automatisch |
@@ -182,9 +188,12 @@ umgesetzt, über die Oberfläche bedienbar und durch Tests abgedeckt (siehe TEST
   | 🌈 Regenbogen | Glück ×5 | 8 Min. | ca. 3,7× pro Tag |
   | 🌌 Galaxie-Nacht | Glück ×100 | 5 Min. | ca. 1× pro Tag |
   | ✨ Goldrausch | Münzen ×10 | 5 Min. | nur per Admin |
+  | 🎆 Neujahrs-Glück | Glück ×10 · Münzen ×2 | 1 Std. | fest: 1.1.2027 00:00–01:00 MEZ, sonst per Admin |
 
   * **Zeitplan:** Pro Stunde gibt es mit 60 % Chance ein Event zu einer zufälligen Minute. Es
     wird aus der UTC-Zeit berechnet, deshalb haben alle Server ohne Absprache dasselbe Wetter.
+  * **Feste Termine** (`Schedule.Fixed`): gehen dem Zufallsplan vor. Derzeit nur
+    Neujahrs-Glück zu Neujahr in Deutschland.
   * **Admin-Events:** Der Ersteller des Spiels bekommt im Menü den Knopf 🛠️ Admin. Damit
     startet er jedes Event für 3 bis 30 Minuten oder beendet es. Weitergegeben wird das per
     MessagingService an alle Server und zusätzlich über den MemoryStore. So übernehmen auch
@@ -193,8 +202,15 @@ umgesetzt, über die Oberfläche bedienbar und durch Tests abgedeckt (siehe TEST
   * **Wirkung:** Auf alle Würfe und das Tiereinkommen. Nicht auf Offline-Einnahmen, Käufe und
     Codes.
   * **Darstellung:** Ansage beim Start, Anzeige mit Restzeit, Partikel (Regen, Böen,
-    Regenbogen-Funken, Sterne, Gold) und eine Farbtönung. „Wenig Grafik“ reduziert die
+    Regenbogen-Funken, Sterne, Gold, Funken) und eine Farbtönung. „Wenig Grafik“ reduziert die
     Partikel.
+  * **Feuerwerk** (`Controllers/Fireworks.luau`, nur auf dem Client): Raketen steigen vor der
+    Kamera aus dem Meer und zerplatzen als Pfingstrose, Ring oder goldene Trauerweide, mit
+    Lichtblitz und Knall. Seltene Raketen beim Silvester-Event, dichtes Feuerwerk beim
+    Neujahrs-Glück. Eine Minute vor Mitternacht (MEZ) kommt eine Ansage, die letzten 10
+    Sekunden zählt ein Countdown herunter, dann „FROHES NEUES JAHR 2027!“ und 90 Sekunden
+    Finale. Höchstens 8 Raketen gleichzeitig; „Wenig Grafik“ zündet seltener und mit weniger
+    Funken.
   * **Ansagen bei viel Glück:** Ab Glück ×10 werden nur noch geheime Tiere allen angesagt,
     damit die Ansagen nicht überlaufen.
 * **Tierlexikon** (Menü 📖, `Logic/Collection.luau`):

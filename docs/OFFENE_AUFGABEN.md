@@ -31,19 +31,15 @@ müssen einmal von Hand geprüft werden:
   (Auswahl in Menüs, R1/L1 für den Winkel, A/B beim Bauen), ProximityPrompts auf allen Geräten.
 * **Oberfläche:** Skalierung auf kleinen Handys (Safe Area, Notch) und auf dem Fernseher
   (Konsole, große Entfernung).
-* **Leistung mit 200 Spielern:** Bis zu 200 Inseln pro Server mit Streaming. Folgendes auf
-  schwachen Handys in einem vollen Server prüfen:
-  * Bildrate und Speicher (Developer Console → Memory).
-  * Ob fremde Inseln am Rand des Streamingradius stören.
-  * Netzwerk-Eingang pro Client.
-  * Bei Bedarf `StreamingTargetRadius` senken oder `GameConfig.Throw.ViewRadius` und
-    `FarPerSecond` verkleinern.
+* **Größere Server:** Seit dem 29.12.2026 hat ein Server 4 Plätze. Wer wieder mehr will, erhöht
+  `PlotColumns`/`PlotRows` und die Servergröße zusammen. Dann auf schwachen Handys in einem vollen
+  Server Bildrate, Speicher und Netzwerk-Eingang prüfen. Bei Bedarf `StreamingTargetRadius` senken
+  oder `GameConfig.Throw.ViewRadius` und `FarPerSecond` verkleinern.
 * **Klänge:** Die Effekte nutzen eingebaute Klänge (`rbxasset://sounds/...`). Prüfen, ob alle
   auf jeder Plattform vorhanden sind; sonst eigene IDs in `Sound.Library` eintragen.
 * **DataStore unter Last:** Autosave alle 60 s pro Spieler. Die Bestenlisten schreiben höchstens
-  einmal pro Minute und Spieler (nur geänderte Werte) und lesen alle 120 s. Mit 200 Spielern sind
-  das rechnerisch etwa 1000 von 2060 Schreibvorgängen pro Minute (Budget 60 + 10 pro Spieler). Das sollte im Live-Betrieb trotzdem
-  einmal in der Developer Console (DataStores) beobachtet werden.
+  einmal pro Minute und Spieler (nur geänderte Werte) und lesen alle 120 s. Mit 4 Spielern bleibt das
+  weit unter dem Budget (60 + 10 pro Spieler und Minute).
 * **Käufe:** Je einen Gamepass und ein Produkt mit echten IDs in Studio testen (Testkäufe sind
   kostenlos). Im Live-Spiel mit einem zweiten Konto testen, denn das Ersteller-Konto besitzt alle
   Gamepässe automatisch.
@@ -53,6 +49,11 @@ müssen einmal von Hand geprüft werden:
   BadgeService nach, nicht den echten Dienst.
 * **Effekte auf schwachen Handys:** Konfetti, Abschuss-Staub, Sichtfeld-Impuls und leuchtende
   seltene Eier einmal mit und ohne „Wenig Grafik“ ansehen.
+* **Silvester-Feuerwerk:** Ein Server, der vor dem Update gestartet ist, kennt das Event noch
+  nicht. Er zeigt weiter den Winterzauber, bis er neu startet. Zum Prüfen einen neuen Server
+  betreten: Event-Fenster mit Feuerwerk-Ei, ab und zu Raketen über dem Meer. Mit dem Admin-Knopf
+  lässt sich Neujahrs-Glück vorab testen (dichtes Feuerwerk). Zu Neujahr 00:00 MEZ sollte der
+  Countdown auf allen Servern gleichzeitig laufen.
 * **Admin-Events über mehrere Server:** Einmal ein Admin-Event starten, während ein zweites Konto
   auf einem anderen Server ist. Es sollte dort innerhalb weniger Sekunden erscheinen, spätestens
   nach 30 s. Die Testumgebung bildet MessagingService und MemoryStore nach, nicht die echten
@@ -73,6 +74,9 @@ müssen einmal von Hand geprüft werden:
 * **Bestenlisten sind nicht live.** Sie werden alle 120 s neu gelesen.
 * **Wochen-Events rotieren aus der Konfiguration.** Live und ohne Update steuerbar sind nur die
   Wetter-/Admin-Events (Admin-Fenster). Neue Codes brauchen eine neue Version.
+* **Neujahr ist fest eingetragen.** Termin und Countdown gelten für 2027
+  (`LiveEvents.NewYear`, `Schedule.Fixed`). Für das nächste Jahr Datum und Gruß
+  (`Fireworks.countdownText`) anpassen und neu veröffentlichen.
 * **Übernahme verwaister Sitzungen nach 75 s.** Wenn ein alter Server nicht mehr antwortet,
   übernimmt der neue nach `GameConfig.SessionForceSteal` Sekunden. Im schlimmsten Fall geht so
   höchstens der Fortschritt seit dem letzten Autosave (60 s) verloren, aber nichts wird

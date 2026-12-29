@@ -236,8 +236,9 @@ describe("Layout", function()
 		local deckFront = maxSize / 2 + Layout.CatapultGap + Layout.DeckSize / 2
 		expect(GameConfig.RowSpacing - Layout.BoardwalkBehind - Layout.BoardwalkWidth / 2).toBeGreaterThan(deckFront)
 	end)
-	it("200 Plätze pro Welt, jeder genau einmal, von der Mitte aus vergeben", function()
-		expect(GameConfig.MaxPlots).toBe(200)
+	it("Plätze pro Welt: jeder genau einmal, von der Mitte aus vergeben", function()
+		expect(GameConfig.MaxPlots).toBe(GameConfig.PlotColumns * GameConfig.PlotRows)
+		expect(GameConfig.MaxPlots).toBe(4) -- 4 Spieler pro Server (serverSize auf Roblox)
 		local seen = {}
 		for plot = 1, GameConfig.MaxPlots do
 			local col, row = Layout.plotSlot(plot)
@@ -256,7 +257,8 @@ describe("Layout", function()
 		expect(rowLast).toBe(Layout.Rows - 1)
 		-- alle Plätze gehören zur richtigen Welt
 		for w = 1, 6 do
-			for _, plot in ipairs({ 1, 25, 26, 200 }) do
+			local cols = GameConfig.PlotColumns
+			for _, plot in ipairs({ 1, cols, math.min(cols + 1, GameConfig.MaxPlots), GameConfig.MaxPlots }) do
 				expect(Layout.worldIndexAt((Layout.plotCenter(w, plot)))).toBe(w)
 			end
 		end
@@ -427,6 +429,32 @@ describe("Weltweites Wetter", function()
 			local a, aStart = LiveSchedule.activeAt(t)
 			expect(a == nil or aStart <= now).toBeTruthy()
 		end
+	end)
+
+	it("Neujahr: fester Termin geht vor dem Zufallsplan", function()
+		local f = S.Fixed[1]
+		local ny = LiveEvents.ById.neujahr
+		expect(f.id).toBe("neujahr")
+		expect(f.startsAt).toBe(LiveEvents.NewYear)
+		expect(f.endsAt - f.startsAt).toBe(3600)
+		local e, startsAt, endsAt = LiveSchedule.activeAt(f.startsAt)
+		expect(e).toBe(ny)
+		expect(startsAt).toBe(f.startsAt)
+		expect(endsAt).toBe(f.endsAt)
+		expect((LiveSchedule.activeAt(f.endsAt - 1))).toBe(ny)
+		expect((LiveSchedule.activeAt(f.endsAt)) ~= ny).toBeTruthy()
+		expect((LiveSchedule.activeAt(f.startsAt - 1)) ~= ny).toBeTruthy()
+		-- kurz vorher ist Neujahr das nächste Event (die Stunde davor endet mit Abstand)
+		local n, ns, ne = LiveSchedule.nextAfter(f.startsAt - 30)
+		expect(n).toBe(ny)
+		expect(ns).toBe(f.startsAt)
+		expect(ne).toBe(f.endsAt)
+		-- nie im Zufallsplan, Wirkung wie angezeigt
+		expect(ny.weight).toBe(0)
+		local m = LiveSchedule.multipliers(ny) :: any
+		expect(m.luck).toBe(10)
+		expect(m.coins).toBe(2)
+		expect(ny.visual).toBe("fireworks")
 	end)
 
 	it("Wetter-Faktoren wirken auf Münzen, Glück und Wurfkraft", function()

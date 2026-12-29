@@ -153,6 +153,27 @@ Weather.Visuals = {
 			},
 		},
 	},
+	-- Neujahr: Abendstimmung und feiner Funkenregen; die Raketen selbst zündet der Fireworks-Controller
+	fireworks = {
+		tint = rgb(205, 200, 255),
+		brightness = -0.12,
+		saturation = 0.25,
+		contrast = 0.12,
+		emitters = {
+			{
+				color = ColorSequence.new({
+					ColorSequenceKeypoint.new(0, rgb(255, 230, 140)),
+					ColorSequenceKeypoint.new(0.5, rgb(255, 120, 200)),
+					ColorSequenceKeypoint.new(1, rgb(120, 200, 255)),
+				}),
+				size = 0.3,
+				rate = 40,
+				speed = NumberRange.new(3, 7),
+				lifetime = NumberRange.new(2, 3.5),
+				light = 1,
+			},
+		},
+	},
 } :: { [string]: Visual }
 
 local part: BasePart? = nil

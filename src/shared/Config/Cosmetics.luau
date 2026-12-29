@@ -101,6 +101,15 @@ local list: { Cosmetic } = {
 		event = "winterzauber",
 		price = 80,
 	},
+	{
+		id = "title_silvester",
+		slot = "title",
+		name = "Neujahr 2027",
+		text = "🎆 Neujahr 2027 🎆",
+		color = "#FFD23F",
+		event = "silvester",
+		price = 80,
+	},
 	-- Ei-Spuren
 	{
 		id = "trail_weiss",

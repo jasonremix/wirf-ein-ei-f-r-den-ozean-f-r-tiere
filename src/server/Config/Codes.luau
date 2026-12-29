@@ -36,6 +36,8 @@ local list: { Code } = {
 	{ code = "GALAXIE", rewards = { gems = 75, boosts = { luck = 2 } } },
 	-- endet mit dem Winterzauber-Fest (08.01.2027 00:00 UTC)
 	{ code = "WINTER2026", rewards = { gems = 150, boosts = { luck = 2 } }, expires = 1799366400 },
+	-- endet mit dem Silvester-Feuerwerk (04.01.2027 00:00 UTC)
+	{ code = "SILVESTER2026", rewards = { gems = 200, boosts = { luck = 2, coins = 1 } }, expires = 1799020800 },
 }
 
 local byCode: { [string]: Code } = {}

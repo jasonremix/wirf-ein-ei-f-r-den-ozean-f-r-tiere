@@ -1,7 +1,7 @@
 --!strict
 -- Begleitende Tiere: ausgerüstete Tiere (Spieler-Attribut "EquippedPets" = "id:evo,...") laufen
 -- als lokale Modelle in Formation hinter ihrem Spieler her. Tiere anderer Spieler lassen sich in
--- den Einstellungen ausblenden. Bei bis zu 200 Spielern pro Server werden fremde Begleiter nur in
+-- den Einstellungen ausblenden. Auch bei großen Servern werden fremde Begleiter nur in
 -- der Nähe gebaut, und je mehr Spieler in der Nähe sind, desto weniger Tiere zeigt jeder.
 
 local Players = game:GetService("Players")
