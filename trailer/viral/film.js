@@ -8,6 +8,8 @@ import * as G from './lib/gl.js';
 import { THREE } from './lib/gl.js';
 import * as RB from './sets/roblox.js';
 import { worldSet } from './sets/world.js';
+import * as RIG from './sets/rig.js';
+import { fireworks } from './sets/fireworks.js';
 
 const { W, H, E, prog, lerp, clamp, springU, SPRING, wobble, font, layout, kf } = M;
 
@@ -50,8 +52,8 @@ const HITS = [
   [36.15, 'confetti', 'coins'],
   [38.35, 'SONNEN-PHÖNIX', 'bell', { pitch: 'D6' }],
   [39.5, 'NEU!', 'pop', { pitch: 'A5' }],
-  [44, '78 counter', 'type', { n: 9, len: 0.42 }],
-  [45, '78 lands', 'thud'],
+  [44, '81 counter', 'type', { n: 9, len: 0.42 }],
+  [45, '81 lands', 'thud'],
   [48, 'world: Eiskönigreich', 'whoosh', { len: 0.3 }],
   [48.1, '6 WELTEN', 'thud'],
   [49, 'hatch', 'pop', { pitch: 'D6' }],
@@ -62,10 +64,21 @@ const HITS = [
   [54, 'world: Galaxie-Ozean', 'whoosh', { len: 0.3 }],
   [55, 'hatch', 'pop', { pitch: 'A6' }],
   [55.5, 'portal opens', 'swell'],
-  [56, 'END CARD', 'impact'],
-  [56.25, 'WIE WEIT SCHAFFST DU ES?', 'pop', { pitch: 'A5' }],
-  [56.6, 'icon', 'bell', { pitch: 'A5' }],
-  [58.5, 'JETZT AUF ROBLOX SPIELEN', 'pop', { pitch: 'D6' }],
+  [56, 'SILVESTER: the night sky bursts', 'impact'],
+  [56.45, 'EVENT', 'pop', { pitch: 'D6' }],
+  [58, 'GLÜCKSSCHWEIN', 'pop', { pitch: 'A5' }],
+  [58.5, 'KLEEBLATT-HASE', 'pop', { pitch: 'C#6' }],
+  [59, 'MITTERNACHTS-DRACHE', 'pop', { pitch: 'E6' }],
+  [60, 'FEUERWERK-EI', 'thud'],
+  [60.5, 'NEU!', 'pop', { pitch: 'A5' }],
+  [61, 'CODE', 'bell', { pitch: 'D6' }],
+  [61.05, 'gems', 'coins'],
+  [62.5, 'NUR BIS 4. JANUAR', 'pop', { pitch: 'E6' }],
+  [63.6, 'into the end card', 'swell'],
+  [64, 'END CARD', 'impact'],
+  [64.25, 'WIE WEIT SCHAFFST DU ES?', 'pop', { pitch: 'A5' }],
+  [64.6, 'icon', 'bell', { pitch: 'A5' }],
+  [66.5, 'JETZT AUF ROBLOX SPIELEN', 'pop', { pitch: 'D6' }],
 ];
 // buoy passes during the flight get a rising blip (added in init once the path is known)
 
@@ -78,6 +91,34 @@ const APEX = 159; // Catapult.buildPath without params: clamp(flat*0.32,14,190) 
 const LAUNCH = 24.34; // the arm reaches its fire angle 0.16 s after the release
 const SPLASH = 32;
 let START = null, LANDING = null;
+// ---------------------------------------------------------------- Silvester (beats 56-64) and the night end card
+// The tropical world at night (the event runs 29.12.2026-4.1.2027), fireworks over the island
+const NIGHT = {
+  horizon: '#2A2F78', zenith: '#03051A', fog: '#161C4E', fogFar: 2600, sunColor: '#C8D6FF', sunI: 0.8, sunGlow: 0.5,
+  sunDir: new THREE.Vector3(0.42, 0.42, -0.8).normalize(), // the moon, up and right behind the island
+  hemiSky: '#46559E', hemiGround: '#161A30', hemiI: 0.95, ambient: '#2A3266', ambientI: 0.55,
+  shallow: '#1B4A8A', deep: '#071A40', stars: true, oceanGlow: 0.05, bloom: 0.7, bloomThreshold: 0.8,
+};
+// rockets, on the score's kicks and bell runs: [beat of the burst, dx from the catapult, height, z, kind, scale]
+const ROCKETS = [
+  [56, -6, 96, -20, 'peony', 1.35], [56.5, -52, 78, 10, 'ring', 1], [57, 44, 88, -30, 'peony', 1], [57.5, -24, 104, -50, 'willow', 1.1],
+  [58, 30, 72, 0, 'peony', 1.1], [58.5, -60, 92, -40, 'ring', 1], [59, 8, 110, -60, 'peony', 1.2], [59.5, 58, 84, -10, 'willow', 1],
+  [60, 0, 52, -90, 'peony', 1.4], [60.75, -46, 42, -70, 'ring', 1], [61.5, 40, 56, -110, 'peony', 1.1], [62, -20, 46, -60, 'willow', 1.2],
+  [62.5, 52, 40, -80, 'peony', 1], [63, -58, 52, -100, 'ring', 1.1], [63.5, 16, 46, -70, 'peony', 1.2],
+  [64, 0, 92, -40, 'willow', 1.5], [64.75, -60, 80, -20, 'peony', 1.1], [65.5, 56, 96, -50, 'ring', 1.1], [66.5, -30, 104, -70, 'peony', 1.2],
+  [67.5, 34, 84, -30, 'willow', 1.1], [68.5, -56, 92, -60, 'peony', 1], [69.5, 50, 100, -40, 'ring', 1], [70.5, 0, 108, -80, 'peony', 1.3],
+];
+const PALETTE = [['#FFD23F', '#FF5AB4'], ['#5ADCFF', '#FFFFFF'], ['#FF5050', '#FFD23F'], ['#B478FF', '#5ADCFF'], ['#78FF8C', '#FFD23F'], ['#FF5AB4', '#B478FF']];
+// the Feuerwerk-Ei's pool (Eggs.luau egg_evt_silvester) with the real rarity names and colours
+const LUCKY = [
+  { id: 'evt_gluecksschwein', name: 'GLÜCKSSCHWEIN', rarity: 'LEGENDÄR', color: '#FFB52E' },
+  { id: 'evt_kleeblatthase', name: 'KLEEBLATT-HASE', rarity: 'MYTHISCH', color: '#FF4F8B' },
+  { id: 'evt_mitternachtsdrache', name: 'MITTERNACHTS-DRACHE', rarity: 'EXKLUSIV', color: '#FF2E63' },
+];
+// AnimalRig's jump for joy comes when ((t + phase) * 0.9) % 7 < 0.45: the phase that makes it start at tJ
+const jumpPhase = (tJ) => 70 / 0.9 - tJ;
+const secs = (u) => u * M.GRID.period;
+
 // distance labels of the game's buoys (WorldBuilder.buildBuoys): z -> metres
 const MARKS = [[60, 0], [166, 10], [271, 25], [386, 50], [527, 100], [738, 250], [909, 500], [1085, 1000]];
 const metresAt = (z) => {
@@ -285,22 +326,47 @@ async function init() {
   S.hatch = RB.hatchTimeline(hStrand);
   S.hatch.group.position.set(LANDING.x, 0, LANDING.z);
   T.scene.add(S.flyEgg, S.loadEgg, S.trail.mesh, S.splash.group, S.hatch.group);
-  // the line-up: real animals standing in egg-shell cups on the water in front of the island
-  const lineIds = ['trop_krabbe', 'ice_robbe', 'ice_eule', 'jun_tiger', 'vol_salamander', 'sky_schaf', 'sky_pegasus', 'gal_mondhase', 'gal_nebelfuchs'];
+  // the line-up: real animals in egg-shell cups on the water in front of the island, alive with the
+  // game's AnimalRig: they breathe, look round, flap, wag, blink, and jump for joy one after another
+  const lineIds = ['trop_krabbe', 'ice_robbe', 'ice_eule', 'jun_frosch', 'jun_tiger', 'gal_qualle', 'vol_salamander', 'sky_schaf',
+    'ice_pinguin', 'sky_pegasus', 'gal_mondhase', 'gal_nebelfuchs'];
   S.line = new THREE.Group();
   S.lineItems = lineIds.map((id, i) => {
     const g = new THREE.Group();
-    const cup = RB.cupFrom(hStrand, 4.6);
-    const animal = RB.model(MODELS[id]);
-    animal.scale.setScalar(1.6);
-    animal.position.y = -0.55;
-    animal.rotation.y = 0.5;
-    g.add(cup, animal);
-    g.position.set(X0 - 30 + i * 7.5, 0.55, 118 + (i % 2) * 2.5);
+    const rig = RIG.animal(MODELS[id], { phase: jumpPhase(secs(44.25 + i * 0.27)), seed: 11 + i });
+    const floats = rig.style === 'float';
+    if (!floats) g.add(RB.cupFrom(hStrand, 4.6));
+    rig.group.scale.setScalar(1.6);
+    rig.group.position.y = floats ? 1.2 : -0.55;
+    rig.group.rotation.y = 0.5;
+    g.add(rig.group);
+    g.position.set(X0 - 30.8 + i * 5.6, 0.55, 118 + (i % 2) * 2.5);
     S.line.add(g);
-    return g;
+    return { g, rig };
   });
   T.scene.add(S.line);
+
+  // --- Silvester: the same island at night, rockets over it, the event's lucky animals and its egg
+  const N = worldSet(trop, { look: NIGHT });
+  S.night = N;
+  N.island.setArm(CAT.rest);
+  S.fw = fireworks(ROCKETS.map(([b, dx, y, z, kind, scale], i) => ({
+    at: secs(b), pos: new THREE.Vector3(X0 + dx, y, z), kind, scale, colors: PALETTE[i % PALETTE.length], rise: 1.0 + 0.3 * M.hash01(i, 3),
+  })));
+  N.scene.add(S.fw.group);
+  const nightCup = () => RB.cupFrom(hStrand, 4.6, (n) => (n === 'Bowl' ? '#1B1F5E' : '#FFD23F')); // Feuerwerk-Ei colours
+  S.lucky = LUCKY.map((L, i) => {
+    const rig = RIG.animal(MODELS[L.id], { phase: jumpPhase(secs(58 + i * 0.5)), seed: 40 + i });
+    const g = new THREE.Group();
+    if (i < 2) { g.add(nightCup()); rig.group.position.y = -0.55; }
+    rig.group.scale.setScalar(1.6);
+    g.add(rig.group);
+    N.scene.add(g);
+    return { ...L, g, rig };
+  });
+  S.fwEgg = RB.model(MODELS.egg_evt_silvester);
+  S.fwEgg.scale.setScalar(2.3);
+  N.scene.add(S.fwEgg);
 
   // --- the montage worlds: a hatch on each world's own ocean
   const mk = (w, h) => {
@@ -482,11 +548,12 @@ function shotLineup(u) { // u 44-48: animals in their shells on the water, the i
   const p = E.inOutSine(prog(u, 44, 48));
   const cam = V([X0 - 36 + 44 * p, 3.3, 138]);
   const at = V([X0 - 24 + 44 * p, 5.4, 112]);
-  S.lineItems.forEach((g, i) => {
-    const k = springU(u, 43.55 + i * 0.3, SPRING.bouncy);
+  S.lineItems.forEach(({ g, rig }, i) => {
+    const k = springU(u, 43.55 + i * 0.22, SPRING.bouncy);
     g.scale.setScalar(Math.max(0.001, k));
     g.position.y = 0.55 + 0.12 * Math.sin(u * 1.3 + i);
     g.rotation.y = 0.15 * Math.sin(u * 0.8 + i * 1.7);
+    rig.update(secs(u));
   });
   tropStage({ load: true, line: 1 });
   poseLoaded(CAT.rest);
@@ -516,14 +583,57 @@ function shotWorld(u, i) { // u 48-56: four worlds, a hatch on each beat pair
   return { set: W0.set, o: { cam: cam.toArray(), at: at.toArray(), fov: 42, shadow: [P.x, 0, P.z, 14] } };
 }
 
-function shotEnd(u) { // u 56-64: the island, quiet, under the title
+// the night set: lucky animals, egg, rockets for this beat
+function nightStage(u, { lucky = false, egg = false, fov = 44 } = {}) {
+  S.lucky.forEach((L) => { L.g.visible = lucky; });
+  S.fwEgg.visible = egg;
+  return S.fw.update(secs(u), { fov }, G.GLH);
+}
+
+function shotSilvester(u) { // u 56-60: night over the island, rockets bursting, the event's lucky animals
+  const p = E.inOutSine(prog(u, 55.4, 60));
+  const cam = V([X0 + 1.2, 2.3, 142]).lerp(V([X0 + 0.2, 3.5, 137.5]), p);
+  const at = V([X0, 21, 60]);
+  const tags = [];
+  S.lucky.forEach((L, i) => {
+    if (i < 2) {
+      L.g.position.set(X0 + (i ? 4.6 : -4.6), 0.55 + 0.12 * Math.sin(u * 1.3 + i * 2), 124 + i * 0.6);
+      L.g.rotation.y = (i ? -0.35 : 0.35) + 0.12 * Math.sin(u * 0.8 + i);
+      L.rig.update(secs(u));
+      tags.push([L.name, L.rarity, L.color, L.g.position.clone().add(V([0, 5.6, 0])), 58 + i * 0.5]);
+    } else { // the dragon flies across behind them, wings beating (the rig's running cycle)
+      const q = prog(u, 55.6, 60.2);
+      L.g.position.set(X0 + lerp(15, -13, q), 9.2 + 1.1 * Math.sin(u * 2.1), 116 - 3 * Math.sin(q * Math.PI));
+      L.g.rotation.set(0.08 * Math.sin(u * 2.1), Math.PI / 2 - 0.25, -0.12);
+      L.rig.update(secs(u), true);
+      tags.push([L.name, L.rarity, L.color, L.g.position.clone().add(V([0, 6.4, 0])), 59]);
+    }
+  });
+  const fov = 46;
+  nightStage(u, { lucky: true, fov });
+  return { set: S.night, o: { cam: cam.toArray(), at: at.toArray(), fov, arm: CAT.rest, shadow: [X0, 0, 122, 20] }, tags };
+}
+
+function shotEgg(u) { // u 60-64: the Feuerwerk-Ei turns in front of the rockets; the code
+  const p = E.inOutSine(prog(u, 60, 64));
+  const P = V([X0, 5.4 + 0.25 * Math.sin(u * 1.6), 124]);
+  S.fwEgg.position.copy(P);
+  S.fwEgg.rotation.set(0.12 * Math.sin(u * 1.1), 0.9 * u + 0.6 * wobble((u - 60) * M.GRID.period, 2.2, 4), 0.1 * Math.sin(u * 0.9));
+  const cam = V([X0 + 4.2, 3.6, 137.5]).lerp(V([X0 + 2.4, 4.4, 134.2]), p);
+  const at = V([X0, 9.6, 118]);
+  const fov = 44;
+  nightStage(u, { egg: true, fov });
+  return { set: S.night, o: { cam: cam.toArray(), at: at.toArray(), fov, arm: CAT.rest, shadow: [X0, 0, 124, 14] }, focus: P };
+}
+
+function shotEnd(u) { // u 64-72: the island at night, rockets over it, under the title
   const I0 = I();
-  const p = E.outCubic(prog(u, 55.5, 64));
-  const cam = V([I0.cx + 112, 44, I0.cz + 176]).lerp(V([I0.cx + 90, 34, I0.cz + 146]), p);
-  const at = V([I0.cx - 2, 2, I0.cz + 6]);
-  tropStage({ load: true });
-  poseLoaded(CAT.rest);
-  return { set: S.trop, o: { cam: cam.toArray(), at: at.toArray(), fov: 44, arm: CAT.rest, shadow: [I0.cx, 0, I0.cz + 12, 70] } };
+  const p = E.outCubic(prog(u, 63.5, 72));
+  const cam = V([I0.cx + 78, 26, I0.cz + 176]).lerp(V([I0.cx + 60, 20, I0.cz + 150]), p);
+  const at = V([I0.cx - 2, 28, I0.cz - 20]);
+  const fov = 46;
+  nightStage(u, { fov });
+  return { set: S.night, o: { cam: cam.toArray(), at: at.toArray(), fov, arm: CAT.rest, shadow: [I0.cx, 0, I0.cz + 12, 70] } };
 }
 
 const HATCH_DATA = {};
@@ -547,6 +657,8 @@ function pickShot(u) {
   if (u < 44) return shotReveal(u);
   if (u < 48) return shotLineup(u);
   if (u < 56) return shotWorld(u, Math.min(3, Math.floor((u - 48) / 2)));
+  if (u < 60) return shotSilvester(u);
+  if (u < 64) return shotEgg(u);
   return shotEnd(u);
 }
 
@@ -766,10 +878,10 @@ function overlay(ctx, u, shot, IMG) {
     const kb = springU(u, 39.5, SPRING.bouncy) * (1 - E.inBack(prog(u, 43.6, 43.9)));
     badge(ctx, 'NEU!', cx + 300, 300, 60, kb, -0.14);
   }
-  // 44-48 the lineup: count up to 78
+  // 44-48 the lineup: count up to 81 (Animals.luau: 66 world animals + 15 event animals)
   if (u >= 44 && u < 48) {
     scrim(ctx, 0.4, 0);
-    const n = Math.round(78 * E.outCubic(prog(u, 44.05, 45)));
+    const n = Math.round(81 * E.outCubic(prog(u, 44.05, 45)));
     const s = springU(u, 44, SPRING.snappy) * (1 + 0.14 * M.ring((u - 45) * M.GRID.period, 2.2, 6) * (u >= 45));
     big(ctx, String(n), cx, 520, 330, C.accent, s, 1 - prog(u, 47.6, 47.9));
     slam(ctx, 'TIERE ZU ENTDECKEN', cx, 660, 84, u, 44.7, { exit: 47.75, family: UI, weight: 800, track: 0.04, from: 'up', stagger: 0.02 });
@@ -790,6 +902,60 @@ function overlay(ctx, u, shot, IMG) {
     }
     slam(ctx, WORLD_NAMES[i], cx, 576, 80, u, uc + 0.05, { exit: uc + 1.75, family: UI, weight: 800, track: 0.04, from: 'up', stagger: 0.015, color: col, maxWidth: 840 });
   }
+  if (u >= 56 && u < 64) silvester(ctx, u, shot);
+}
+
+// a name tag over an animal: rarity above, name in a pill with the rarity's rim
+function tag(ctx, name, rarity, col, [x, y, z], u, u0, u1) {
+  const k = springU(u, u0, SPRING.bouncy) * (1 - E.inBack(prog(u, u1, u1 + 0.3)));
+  if (k <= 0 || z > 1) return;
+  ctx.save();
+  ctx.translate(x, y); ctx.scale(k, k);
+  ctx.font = font(40, 800, UI);
+  const w = ctx.measureText(name).width + 64, h = 74;
+  pill(ctx, 0, 0, w, h, col, 0.8);
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = C.white;
+  ctx.fillText(name, 0, 3);
+  ctx.font = font(32, 800, UI); ctx.lineJoin = 'round'; ctx.lineWidth = 9; ctx.strokeStyle = C.ink; ctx.fillStyle = col;
+  ctx.strokeText(rarity, 0, -h / 2 - 24); ctx.fillText(rarity, 0, -h / 2 - 24);
+  ctx.restore();
+}
+
+const GOLDTXT = '#FFD23F';
+// 56-64 the Silvester event: title and tags over the animals, then the egg and the code
+function silvester(ctx, u, shot) {
+  const cx = W / 2;
+  scrim(ctx, 0.42, u >= 60 ? 0.55 : 0.2);
+  if (u < 60) {
+    slam(ctx, 'SILVESTER', cx, 330, 186, u, 56.02, { exit: 59.7, stagger: 0.03, color: GOLDTXT });
+    const k = springU(u, 56.45, SPRING.bouncy) * (1 - E.inBack(prog(u, 59.55, 59.85)));
+    if (k > 0) {
+      ctx.save(); ctx.translate(cx, 448); ctx.rotate(-0.04); ctx.scale(k, k);
+      pill(ctx, 0, 0, 380, 100, GOLDTXT, 0.78);
+      ctx.font = font(62, 800, UI); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = GOLDTXT;
+      ctx.fillText('EVENT', 0, 3);
+      ctx.restore();
+    }
+    for (const [name, rar, col, P, u0] of shot.tags || []) tag(ctx, name, rar, col, project(shot.set, P), u, u0, 59.65);
+    return;
+  }
+  slam(ctx, 'FEUERWERK-EI', cx, 318, 150, u, 60.02, { exit: 63.7, stagger: 0.025, color: GOLDTXT });
+  badge(ctx, 'NEU!', cx + 318, 196, 54, springU(u, 60.5, SPRING.bouncy) * (1 - E.inBack(prog(u, 63.55, 63.85))), -0.14);
+  const kc = springU(u, 61, SPRING.bouncy) * (1 - E.inBack(prog(u, 63.6, 63.9)));
+  if (kc > 0) {
+    ctx.save(); ctx.translate(cx, 1188); ctx.scale(kc, kc);
+    ctx.font = font(46, 800, UI); ctx.textAlign = 'center'; ctx.lineJoin = 'round';
+    ctx.lineWidth = 11; ctx.strokeStyle = C.ink; ctx.fillStyle = C.white;
+    ctx.strokeText('CODE', 0, -104); ctx.fillText('CODE', 0, -104);
+    ctx.shadowColor = GOLDTXT; ctx.shadowBlur = 36 * (1 - prog(u, 61, 62.5));
+    pill(ctx, 0, 0, 900, 150, GOLDTXT, 0.82);
+    ctx.shadowColor = 'transparent';
+    ctx.font = font(94, 800, UI); ctx.textBaseline = 'middle'; ctx.fillStyle = GOLDTXT;
+    ctx.fillText('SILVESTER2026', 0, 5);
+    ctx.restore();
+  }
+  slam(ctx, '200 GEMS GRATIS', cx, 1372, 84, u, 61.5, { exit: 63.7, family: UI, weight: 800, track: 0.02, from: 'up', stagger: 0.015, color: C.white });
+  badge(ctx, 'NUR BIS 4. JANUAR', cx, 1478, 44, springU(u, 62.5, SPRING.bouncy) * (1 - E.inBack(prog(u, 63.55, 63.85))), 0.04);
 }
 
 // the end card: the challenge, icon, title, a pulsing call to action
@@ -797,9 +963,9 @@ function endCard(ctx, u, IMG) {
   scrim(ctx, 0.55, 0.6);
   ctx.fillStyle = 'rgba(8,20,48,0.18)'; ctx.fillRect(0, 0, W, H);
   const cx = W / 2;
-  slam(ctx, 'WIE WEIT', cx, 345, 112, u, 56.15, { stagger: 0.025, color: C.cream });
-  slam(ctx, 'SCHAFFST DU ES?', cx, 445, 84, u, 56.35, { stagger: 0.02, color: C.cream });
-  const k = springU(u, 56.55, SPRING.bouncy);
+  slam(ctx, 'WIE WEIT', cx, 345, 112, u, 64.15, { stagger: 0.025, color: C.cream });
+  slam(ctx, 'SCHAFFST DU ES?', cx, 445, 84, u, 64.35, { stagger: 0.02, color: C.cream });
+  const k = springU(u, 64.55, SPRING.bouncy);
   if (k > 0 && IMG.icon) {
     const s = 270 * k, y = 640;
     ctx.save();
@@ -812,12 +978,12 @@ function endCard(ctx, u, IMG) {
     ctx.drawImage(IMG.icon, -s / 2, -s / 2, s, s);
     ctx.restore();
   }
-  slam(ctx, 'WIRF EIN EI', cx, 950, 140, u, 56.8, { stagger: 0.035 });
-  slam(ctx, 'ÜBER DEN OZEAN', cx, 1085, 118, u, 57.2, { stagger: 0.035 });
-  slam(ctx, 'FÜR TIERE!', cx, 1240, 150, u, 57.6, { stagger: 0.035, color: C.accent });
-  const kc = springU(u, 58.5, SPRING.bouncy);
+  slam(ctx, 'WIRF EIN EI', cx, 950, 140, u, 64.8, { stagger: 0.035 });
+  slam(ctx, 'ÜBER DEN OZEAN', cx, 1085, 118, u, 65.2, { stagger: 0.035 });
+  slam(ctx, 'FÜR TIERE!', cx, 1240, 150, u, 65.6, { stagger: 0.035, color: C.accent });
+  const kc = springU(u, 66.5, SPRING.bouncy);
   if (kc > 0) {
-    const pulse = u > 59 ? 1 + 0.05 * Math.exp(-((u - 59) % 1) * 5) : 1; // punches on every beat
+    const pulse = u > 67 ? 1 + 0.05 * Math.exp(-((u - 67) % 1) * 5) : 1; // punches on every beat
     ctx.save();
     ctx.translate(cx, 1392); ctx.scale(kc * pulse, kc * pulse);
     ctx.font = font(52, 800, UI);
@@ -827,8 +993,8 @@ function endCard(ctx, u, IMG) {
     M.rrect(ctx, -w / 2, -h / 2, w, h, h / 2); ctx.fillStyle = C.accent; ctx.fill();
     ctx.shadowColor = 'transparent';
     ctx.save(); ctx.clip(); // a shine sweeps across every two beats
-    const sp = ((u - 59) % 2) / 0.7;
-    if (u > 59 && sp < 1) {
+    const sp = ((u - 67) % 2) / 0.7;
+    if (u > 67 && sp < 1) {
       const x = lerp(-w / 2 - 120, w / 2 + 120, sp);
       const g = ctx.createLinearGradient(x - 90, 0, x + 90, 0);
       g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.5, 'rgba(255,255,255,0.55)'); g.addColorStop(1, 'rgba(255,255,255,0)');
@@ -849,29 +1015,30 @@ function draw(ctx, uv, tv, IMG) {
   const shot = pickShot(u);
   ctx.save();
   M.zoomAbout(ctx, 1.035, W / 2, H / 2); // 3.5 % of headroom so the shakes never show an edge
-  for (const [b, amp] of [[24, 26], [32, 14], [36, 24], [56, 12]]) M.shake(ctx, u, b, amp, 3 + b, 0.18);
+  for (const [b, amp] of [[24, 26], [32, 14], [36, 24], [56, 16], [60, 8], [64, 12]]) M.shake(ctx, u, b, amp, 3 + b, 0.18);
   render(ctx, shot, t, u);
-  if (u >= 55.45 && u < 56) { // the galaxy portal opens onto the end card (iris)
+  if (u >= 55.45 && u < 56) { // the galaxy portal opens onto the Silvester night (iris)
     const W0 = S.worlds[3];
     const [px, py] = project(W0.set, W0.P.clone().add(V([0, 2.5, 0])));
     const r = lerp(20, 2300, E.inCubic(prog(u, 55.45, 56)));
-    const end = shotEnd(u);
+    const next = shotSilvester(u);
     ctx.save();
     ctx.beginPath(); ctx.arc(px, py, r, 0, TAU); ctx.clip();
-    G.renderSet(ctx, end.set, t, u, end.o);
+    G.renderSet(ctx, next.set, t, u, next.o);
     ctx.restore();
-    ctx.save(); ctx.strokeStyle = 'rgba(255,79,139,0.9)'; ctx.lineWidth = 18; ctx.beginPath(); ctx.arc(px, py, r, 0, TAU); ctx.stroke(); ctx.restore();
+    ctx.save(); ctx.strokeStyle = 'rgba(255,210,63,0.9)'; ctx.lineWidth = 18; ctx.beginPath(); ctx.arc(px, py, r, 0, TAU); ctx.stroke(); ctx.restore();
   }
   ctx.restore();
   overlay(ctx, u, shot, IMG);
-  if (u >= 55.45) endCard(ctx, u, IMG);
+  if (u >= 64) endCard(ctx, u, IMG);
   flash(ctx, u, 36, 0.4, '255,255,255', 0.6);
-  flash(ctx, u, 56, 0.3, '255,255,255', 0.55);
+  flash(ctx, u, 64, 0.3, '255,255,255', 0.55);
 }
 
 // ---------------------------------------------------------------- post: punches, RGB split, glitch, grain
-const PUNCH = [[21, 0.03], [22, 0.035], [23, 0.045], [24, 0.09], [32, 0.04], [33, 0.03], [34, 0.035], [35, 0.04], [36, 0.08], [44, 0.03], [48, 0.045], [50, 0.045], [52, 0.045], [54, 0.045], [56, 0.05]];
-const SPLIT = [[24, 16, 0.55], [32, 8, 0.3], [36, 18, 0.6], [48, 10, 0.3], [50, 10, 0.3], [52, 10, 0.3], [54, 10, 0.3], [56, 10, 0.35]];
+const PUNCH = [[21, 0.03], [22, 0.035], [23, 0.045], [24, 0.09], [32, 0.04], [33, 0.03], [34, 0.035], [35, 0.04], [36, 0.08], [44, 0.03], [48, 0.045], [50, 0.045], [52, 0.045], [54, 0.045],
+  [56, 0.07], [58, 0.03], [60, 0.05], [61, 0.03], [62, 0.03], [64, 0.05]];
+const SPLIT = [[24, 16, 0.55], [32, 8, 0.3], [36, 18, 0.6], [48, 10, 0.3], [50, 10, 0.3], [52, 10, 0.3], [54, 10, 0.3], [56, 14, 0.45], [60, 8, 0.3], [64, 10, 0.35]];
 const GLITCH = [50, 52, 54];
 let GRAIN = null;
 function grainTile() {

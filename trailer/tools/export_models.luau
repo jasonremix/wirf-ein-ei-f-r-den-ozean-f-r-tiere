@@ -232,7 +232,15 @@ elseif mode == "models" then
 	local Rarities = require(Shared.Config.Rarities)
 	local Eggs = require(Shared.Config.Eggs)
 	local out = {}
-	for _, id in ipairs({ "egg_strand", "egg_schnee", "egg_dschungel", "egg_magma", "egg_wolken", "egg_sternen" }) do
+	for _, id in ipairs({
+		"egg_strand",
+		"egg_schnee",
+		"egg_dschungel",
+		"egg_magma",
+		"egg_wolken",
+		"egg_sternen",
+		"egg_evt_silvester",
+	}) do
 		local m = EggModels.build(id, nil, 1)
 		local e = Eggs.ById[id]
 		table.insert(
@@ -263,6 +271,17 @@ elseif mode == "models" then
 		"sky_pegasus",
 		"gal_mondhase",
 		"gal_nebelfuchs",
+		-- Silvester und weitere Bewegungsarten (schweben, Tentakel, hüpfen, schwimmen)
+		"evt_gluecksschwein",
+		"evt_kleeblatthase",
+		"evt_mitternachtsdrache",
+		"evt_festivalwal",
+		"gal_qualle",
+		"trop_kraken",
+		"jun_frosch",
+		"ice_pinguin",
+		"trop_delfin",
+		"gal_schwarzesloch",
 	}) do
 		local a = Animals.ById[id]
 		local r = Rarities.ById[a.rarity]
@@ -270,7 +289,7 @@ elseif mode == "models" then
 		table.insert(
 			out,
 			string.format(
-				'{"kind":"animal","id":"%s","name":"%s","world":"%s","rarity":"%s","rarityName":"%s","color":"%s","color2":"%s","pivot":%s,"parts":[%s]}',
+				'{"kind":"animal","id":"%s","name":"%s","world":"%s","rarity":"%s","rarityName":"%s","color":"%s","color2":"%s","type":"%s","scale":%s,"hover":%s,"pivot":%s,"parts":[%s]}',
 				id,
 				esc(a.name),
 				a.world,
@@ -278,6 +297,9 @@ elseif mode == "models" then
 				esc(r.name),
 				r.color,
 				r.color2,
+				tostring(m:GetAttribute("Kind") or "quadruped"),
+				num(tonumber(m:GetAttribute("Scale")) or 1),
+				if m:GetAttribute("Hover") == true then "true" else "false",
 				cfJson(m:GetPivot()),
 				table.concat(dumpParts(m), ",")
 			)

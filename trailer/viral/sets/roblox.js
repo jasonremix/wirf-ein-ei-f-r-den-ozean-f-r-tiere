@@ -227,13 +227,13 @@ export function hatchTimeline(data, { skip = () => false } = {}) {
 }
 
 // The egg-shell cup an animal stands in (Bowl + Tooth parts of a recorded hatch at game time s),
-// merged and centred on the bowl: for animals floating on the water.
-export function cupFrom(data, s) {
+// merged and centred on the bowl: for animals floating on the water. recolor(name, hex) -> hex
+export function cupFrom(data, s, recolor = null) {
   const f = Math.min(data.frames.length - 1, Math.round(s * data.fps));
   const rows = data.frames[f].filter((r) => ['Bowl', 'Tooth'].includes(data.parts[r[0]].n));
   const bowl = rows.find((r) => data.parts[r[0]].n === 'Bowl');
   const parts = rows.map((r) => ({ n: data.parts[r[0]].n, s: data.parts[r[0]].s, m: data.parts[r[0]].m, z: [r[13], r[14], r[15]],
-    p: [r[1] - bowl[1], r[2] - bowl[2], r[3] - bowl[3]], r: r.slice(4, 13), c: r[16], t: r[17] }));
+    p: [r[1] - bowl[1], r[2] - bowl[2], r[3] - bowl[3]], r: r.slice(4, 13), c: recolor ? recolor(data.parts[r[0]].n, r[16]) : r[16], t: r[17] }));
   return merged(parts);
 }
 

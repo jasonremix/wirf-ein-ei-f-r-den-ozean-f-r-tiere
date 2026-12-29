@@ -128,8 +128,9 @@ export function lookOf(w) {
 }
 
 // ---------------------------------------------------------------- the set
-export function worldSet(w, { zone = true, island = true, fov = 42 } = {}) {
-  const look = lookOf(w);
+// look: overrides for lookOf (e.g. the tropical world at night for the Silvester shots)
+export function worldSet(w, { zone = true, island = true, fov = 42, look: over = null } = {}) {
+  const look = { ...lookOf(w), ...(over || {}) };
   const scene = new THREE.Scene();
   const cam = G.camera(fov, 0.3, 9000);
   const dome = skyDome(look);
@@ -144,9 +145,9 @@ export function worldSet(w, { zone = true, island = true, fov = 42 } = {}) {
   sun.shadow.bias = -0.0004;
   sun.shadow.normalBias = 0.04;
   scene.add(sun, sun.target);
-  const hemi = new THREE.HemisphereLight(new THREE.Color(look.hemiSky), new THREE.Color(look.hemiGround), 1.15);
+  const hemi = new THREE.HemisphereLight(new THREE.Color(look.hemiSky), new THREE.Color(look.hemiGround), look.hemiI ?? 1.15);
   scene.add(hemi);
-  scene.add(new THREE.AmbientLight(new THREE.Color(look.ambient), 0.35));
+  scene.add(new THREE.AmbientLight(new THREE.Color(look.ambient), look.ambientI ?? 0.35));
 
   let isl = null;
   if (island) { isl = RB.island(w); scene.add(isl.group); }
@@ -166,7 +167,7 @@ export function worldSet(w, { zone = true, island = true, fov = 42 } = {}) {
 
   return {
     scene, camera: cam, look, world: w, island: isl, sea, aimShadow,
-    bloom: w.id === 'galaxy' || w.id === 'volcano' ? 0.45 : 0.25, bloomThreshold: 0.92, bloomRadius: 0.4,
+    bloom: look.bloom ?? (w.id === 'galaxy' || w.id === 'volcano' ? 0.45 : 0.25), bloomThreshold: look.bloomThreshold ?? 0.92, bloomRadius: 0.4,
     // o: { cam:[x,y,z], at:[x,y,z], roll, fov, arm, shadow:[x,y,z,size], extra(t,u) }
     update(t, u, o = {}) {
       sea.material.uniforms.uTime.value = t;
